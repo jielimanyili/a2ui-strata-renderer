@@ -3,6 +3,8 @@
 **Date:** 2026-11-16
 **Status:** Accepted
 
+> **Amended 2026-11-25 (rejection handling):** "Rejected before anything renders" is refined — it does **not** mean whole-stream hard-fail. Best practice is a **ladder**: (1) *constrain* at generation (catalog negotiation / structured output), (2) *validate per-node*, (3) *recover* — feed errors back to the agent to regenerate (bounded retry) with a deterministic fallback, (4) *surface* — always show the error list. Invalid nodes are blocked; valid nodes still render. See ADR-004 Decision 7.
+
 ## Context
 
 The demo implemented the renderer + catalog + transport half of A2UI, but the "agent" was

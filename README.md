@@ -11,6 +11,28 @@ composed by AI agents in real time" rather than hand-built screen by screen.
 
 **Live:** https://a2ui-strata-renderer.vercel.app · **Repo:** https://github.com/jielimanyili/a2ui-strata-renderer
 
+## Architecture
+
+Target architecture per [ADR-004](docs/adr/adr-004-llm-emitter-a2ui-agent-sdk.md). The **LLM emitter (DeepSeek)** is the in-progress addition; the **deterministic emitter** remains the no-key fallback:
+
+```mermaid
+flowchart TD
+    A[Free-text user intent] --> B["Agent (server-side)<br/>A2UI agent SDK · SkillGenerator · catalog negotiation"]
+    B <--> C[("DeepSeek API<br/>OpenAI-compatible")]
+    B --> D["A2UI JSON stream<br/>surface_open → surface_update × N"]
+    D --> E{"validate.ts<br/>allow-list + prop-schema gate"}
+    E -- reject --> X["Error list — repair: retry → regenerate"]
+    X -. "LLM retry" .-> B
+    E -- ok --> F["Renderer<br/>renderer.tsx"]
+    F <--> G[("Strata catalog<br/>catalog.tsx / catalog-schema.ts")]
+    F --> H[SSE stream → Browser UI]
+    H -- "click → action" --> I["POST /a2ui/action"]
+    I -->|"round-trip"| B
+
+    K["Deterministic emitter<br/>emitter.ts — no-key fallback"] --> D
+    A -. fallback .-> K
+```
+
 ## What it shows
 
 - **UI as data** — the left panel shows the raw A2UI JSON payload; the right panel shows the
