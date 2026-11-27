@@ -42,6 +42,19 @@ hand-rolling prompt + JSON compilation.
    then fall back to the deterministic emitter. Always show the error list. Invalid nodes are
    blocked; valid nodes still render. Refines ADR-003's "reject before render" (which read as
    whole-stream hard-fail).
+8. **Secrets: server-side only; the key never reaches the client.** The DeepSeek key is read
+   server-side (`server.mjs` → `process.env.DEEPSEEK_API_KEY`) and never enters the client bundle —
+   it must **not** be `VITE_`-prefixed (Vite inlines `VITE_*` into the browser). `.env` (gitignored)
+   holds the real key locally; `.env.example` (committed) documents the name with a placeholder. If
+   the key is absent, the server falls back to the deterministic emitter — the demo runs with no
+   secret. The LLM path requires a Node host (Render/Railway/Fly) with the key in its env dashboard;
+   the static Vercel build is deterministic-only.
+9. **Demo input: free-text → LLM, with one-click deterministic presets.** Two input paths feed the
+   agent: (a) free-text intent → prompt DeepSeek → compose UI (the real agentic path); (b) one-click
+   preset intents → deterministic emitter (reliable, no-key, static-host-safe). Round-trip clicks are
+   a third input — they POST the `action` to `respond(surface, action)`, deterministic first,
+   DeepSeek second. Free-text + LLM is the "wow" but nondeterministic and key-gated; presets keep
+   the demo instant and unbreakable.
 
 ## Rationale
 
@@ -74,6 +87,8 @@ hand-rolling prompt + JSON compilation.
   env-gated (`.env` / `.env.example`), with the deterministic emitter as the no-key fallback.
 - The round-trip requires per-session surface state on the server (or the client echoes the current
   surface with each action).
+- Deployment split: the free-text/LLM path needs a Node host (server-side key); the static Vercel
+  build supports only the deterministic/preset/simulate modes.
 - `catalog-schema.ts` must stay in sync with the SDK's catalog format and the vendored Strata prop
   types (`variant` enums).
 - Exact SDK package pin is determined at implementation (TypeScript agent SDK + SkillGenerator);
