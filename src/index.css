@@ -358,6 +358,29 @@ body {
    to inline boxes inside the flex Column/Row. */
 a2ui-react-card,
 a2ui-react-column,
+
+/* ---- Responsive ----------------------------------------------------- */
+
+@media (max-width: 560px) {
+  .app {
+    padding: 40px 20px 32px;
+  }
+
+  .composer {
+    flex-wrap: wrap;
+  }
+
+  .composer input {
+    flex: 1 1 100%;
+    padding: var(--strata-space-2) 0;
+  }
+
+  .artboard {
+    min-height: 320px;
+    padding: var(--strata-space-4);
+  }
+}
+
 a2ui-react-row,
 a2ui-react-text,
 a2ui-react-heading,
