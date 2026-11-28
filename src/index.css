@@ -369,6 +369,18 @@ body {
   color: var(--strata-color-muted-foreground);
 }
 
+.footer p {
+  margin: 0 0 8px;
+}
+
+.footer p:last-child {
+  margin: 0;
+}
+
+.footer .disclaimer {
+  font-style: italic;
+}
+
 .footer a {
   color: var(--strata-color-accent);
   text-decoration: none;

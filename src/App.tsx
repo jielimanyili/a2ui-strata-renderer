@@ -83,6 +83,15 @@ export default function App() {
     setMessages(SAMPLE_MESSAGES);
   };
 
+  const clearSurfaces = () => {
+    for (const surface of Array.from(processor.model.surfacesMap.values())) {
+      processor.processMessages({
+        version: "1.0" as const,
+        deleteSurface: { surfaceId: surface.id },
+      });
+    }
+  };
+
   const generate = async () => {
     const text = intent.trim();
     if (!text) return;
@@ -90,8 +99,8 @@ export default function App() {
     setError(null);
     try {
       // Ask the processor for its capabilities, send them to the agent so it
-      // can resolve the Strata catalog, then feed the validated v1.0 messages
-      // straight back into the processor.
+      // can resolve the Strata catalog. On success, replace the previous
+      // surface instead of accumulating (avoids "surface already exists").
       const capabilities = processor.getRendererCapabilities({ versions: ["1.0"] });
       const res = await fetch("/api/a2ui", {
         method: "POST",
@@ -101,6 +110,8 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "LLM emit failed");
       const msgs = data.messages ?? [];
+      clearSurfaces();
+      setLog([]);
       processor.processMessages(msgs);
       setMessages(msgs);
     } catch (err) {
@@ -111,12 +122,7 @@ export default function App() {
   };
 
   const reset = () => {
-    for (const surface of Array.from(processor.model.surfacesMap.values())) {
-      processor.processMessages({
-        version: "1.0" as const,
-        deleteSurface: { surfaceId: surface.id },
-      });
-    }
+    clearSurfaces();
     setMessages([]);
     setLog([]);
     setError(null);
@@ -229,11 +235,17 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        Built on{" "}
-        <a href="https://github.com/jielimanyili/a2ui-strata-renderer" target="_blank" rel="noreferrer">
-          @a2ui/agent
-        </a>{" "}
-        · @a2ui/react · Strata
+        <p className="disclaimer">
+          The agent composes UI from the Strata catalog only — it has no live data access, so
+          rendered values are illustrative, not real.
+        </p>
+        <p>
+          Built on{" "}
+          <a href="https://github.com/jielimanyili/a2ui-strata-renderer" target="_blank" rel="noreferrer">
+            @a2ui/agent
+          </a>{" "}
+          · @a2ui/react · Strata
+        </p>
       </footer>
     </div>
   );

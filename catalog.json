@@ -5,7 +5,7 @@
   "title": "Strata Catalog",
   "description": "The Strata design-system components as an A2UI v1.0 catalog.",
   "catalogId": "https://jielimanyili.github.io/a2ui-strata-renderer/catalog.json",
-  "instructions": "Compose UI only from these Strata components. Use Row and Column for layout; nest Rows inside Columns for grids. Leaf text travels in the `text` prop. Button variant is one of primary | secondary | ghost. Badge variant is one of primary | default | outline | destructive. Buttons must carry an action.event with a semantic name. Prefer semantic, accessible composition.",
+  "instructions": "Compose UI only from these Strata components. Use Row and Column for layout; nest Rows inside Columns for grids. Leaf text travels in the `text` prop. Button variant is one of primary | secondary | ghost. Badge variant is one of primary | default | outline | destructive. Buttons must carry an action.event with a semantic name. Prefer semantic, accessible composition. You have no live data or web access: never fabricate factual values such as weather, prices, stock, schedules, scores, or dates. When the user asks for real-time or external data you cannot verify, say so in the UI rather than inventing numbers, and mark any placeholder values as illustrative.",
   "components": {
     "Card": {
       "type": "object",
