@@ -220,6 +220,24 @@ body {
 }
 
 .composing .pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--strata-color-accent);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
 
 /* ---- Side panels --------------------------------------------------- */
 
@@ -252,9 +270,17 @@ body {
   border-radius: 50%;
 }
 
-.code-bar .dot:nth-child(1) { background: #f87171; }
-.code-bar .dot:nth-child(2) { background: #fbbf24; }
-.code-bar .dot:nth-child(3) { background: #34d399; }
+.code-bar .dot:nth-child(1) {
+  background: #f87171;
+}
+
+.code-bar .dot:nth-child(2) {
+  background: #fbbf24;
+}
+
+.code-bar .dot:nth-child(3) {
+  background: #34d399;
+}
 
 .code-bar .code-title {
   margin-left: var(--strata-space-2);
@@ -358,29 +384,6 @@ body {
    to inline boxes inside the flex Column/Row. */
 a2ui-react-card,
 a2ui-react-column,
-
-/* ---- Responsive ----------------------------------------------------- */
-
-@media (max-width: 560px) {
-  .app {
-    padding: 40px 20px 32px;
-  }
-
-  .composer {
-    flex-wrap: wrap;
-  }
-
-  .composer input {
-    flex: 1 1 100%;
-    padding: var(--strata-space-2) 0;
-  }
-
-  .artboard {
-    min-height: 320px;
-    padding: var(--strata-space-4);
-  }
-}
-
 a2ui-react-row,
 a2ui-react-text,
 a2ui-react-heading,
@@ -420,14 +423,25 @@ a2ui-react-button {
   line-height: 1.5;
 }
 
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--strata-color-accent);
-  animation: pulse 1s ease-in-out infinite;
+/* ---- Responsive ----------------------------------------------------- */
+
+@media (max-width: 560px) {
+  .app {
+    padding: 40px 20px 32px;
+  }
+
+  .composer {
+    flex-wrap: wrap;
+  }
+
+  .composer input {
+    flex: 1 1 100%;
+    padding: var(--strata-space-2) 0;
+  }
+
+  .artboard {
+    min-height: 320px;
+    padding: var(--strata-space-4);
+  }
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 0.3; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1.1); }
-}

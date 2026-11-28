@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "build:ghpages": "tsc --noEmit && vite build --base=/a2ui-strata-renderer/",
     "start": "node --env-file-if-exists=.env server.mjs",
+    "shot": "node scripts/screenshot.mjs",
+    "audit": "node scripts/audit.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -24,6 +26,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.0",
+    "playwright-core": "^1.65.1",
     "typescript": "^5.3.3",
     "vite": "^5.4.0"
   }
