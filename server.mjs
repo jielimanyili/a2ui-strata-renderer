@@ -47,16 +47,22 @@ async function readBody(req) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function callDeepSeek(apiKey, intent) {
+async function callDeepSeek(apiKey, intent, errors = []) {
+  const userMessages = errors.length
+    ? [
+        { role: "user", content: intent },
+        {
+          role: "user",
+          content: `Your previous output was rejected by the validation gate for these reasons:\n${errors.join("\n")}\n\nRegenerate a valid output.`,
+        },
+      ]
+    : [{ role: "user", content: intent }];
   const res = await fetch("https://api.deepseek.com/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: "deepseek-chat",
-      messages: [
-        { role: "system", content: CATALOG_PROMPT },
-        { role: "user", content: intent },
-      ],
+      messages: [{ role: "system", content: CATALOG_PROMPT }, ...userMessages],
       response_format: { type: "json_object" },
       temperature: 0.2,
     }),
@@ -106,8 +112,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     try {
-      const { intent } = JSON.parse(await readBody(req));
-      const content = await callDeepSeek(apiKey, intent);
+      const { intent, errors } = JSON.parse(await readBody(req));
+      const content = await callDeepSeek(apiKey, intent, errors ?? []);
       const { events } = JSON.parse(content);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ events }));

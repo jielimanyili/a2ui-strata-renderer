@@ -90,6 +90,17 @@ export default function App() {
     if (result.ok) void streamThrough(response);
   };
 
+  const emitViaLlm = async (intent: string, errors?: string[]): Promise<A2UIStreamEvent[]> => {
+    const res = await fetch("/a2ui/emit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(errors ? { intent, errors } : { intent }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "LLM emit failed");
+    return data.events as A2UIStreamEvent[];
+  };
+
   const generateLlm = async () => {
     const intent = llmIntent.trim();
     if (!intent) return;
@@ -97,32 +108,39 @@ export default function App() {
     setIntents([]);
     setValidation(null);
     setBusy(true);
-    let events: A2UIStreamEvent[] | null = null;
     try {
-      const res = await fetch("/a2ui/emit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setValidation({ ok: false, errors: [{ message: data.error ?? "LLM emit failed" }] });
-        return;
+      let events = await emitViaLlm(intent);
+      let result = validateEvents(events);
+
+      // Repair loop: feed the gate's errors back once (bounded retry).
+      if (!result.ok) {
+        const errors = result.errors.map((e) => e.message);
+        events = await emitViaLlm(intent, errors);
+        result = validateEvents(events);
       }
-      events = data.events as A2UIStreamEvent[];
+
+      if (result.ok) {
+        setValidation(result);
+        await streamThrough(events);
+      } else {
+        // Retries exhausted — fall back to the deterministic emitter.
+        setValidation({
+          ok: false,
+          errors: [
+            ...result.errors,
+            { message: "LLM output still invalid after repair — fell back to deterministic emitter" },
+          ],
+        });
+        await streamThrough(emitMatchCard(SAMPLE_INTENT));
+      }
     } catch (err) {
       setValidation({
         ok: false,
         errors: [{ message: err instanceof Error ? err.message : "LLM emit failed" }],
       });
-      return;
     } finally {
       setBusy(false);
     }
-    if (!events) return;
-    const result = validateEvents(events);
-    setValidation(result);
-    if (result.ok) await streamThrough(events);
   };
 
   return (

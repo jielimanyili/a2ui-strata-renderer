@@ -1,10 +1,10 @@
 # A2UI → Strata Renderer
 
-A minimal **agent-driven UI** demo of the full A2UI loop: a **deterministic agent** emits a
-declarative **A2UI** payload (Google's "UI as data, not executable code" spec), a **validation
-gate** checks it against the catalog allow-list, and a host **renderer** maps it onto the
-**Strata** React component catalog — the same catalog human-authored screens use. A real LLM is a
-drop-in replacement for the deterministic emitter (same stream shape).
+A minimal **agent-driven UI** demo of the full A2UI loop: an **agent** (a **DeepSeek LLM emitter**,
+with a **deterministic emitter** as the no-key fallback) emits a declarative **A2UI** payload
+(Google's "UI as data, not executable code" spec), a **validation gate** checks it against the
+catalog allow-list (blocking invalid output before render), and a host **renderer** maps it onto
+the **Strata** React component catalog — the same catalog human-authored screens use.
 
 Built to close the "agent-driven UI (A2UI / A2A)" gap — the idea that "interfaces are increasingly
 composed by AI agents in real time" rather than hand-built screen by screen.
@@ -13,7 +13,7 @@ composed by AI agents in real time" rather than hand-built screen by screen.
 
 ## Architecture
 
-Target architecture per [ADR-004](docs/adr/adr-004-llm-emitter-a2ui-agent-sdk.md). The **LLM emitter (DeepSeek)** is the in-progress addition; the **deterministic emitter** remains the no-key fallback:
+Architecture per [ADR-004](docs/adr/adr-004-llm-emitter-a2ui-agent-sdk.md). The **LLM emitter (DeepSeek)** composes from free text; the **deterministic emitter** is the no-key fallback:
 
 ```mermaid
 flowchart TD
@@ -43,12 +43,14 @@ flowchart TD
 - **Incremental composition** — Simulate and Live modes stream the surface into existence
   node-by-node (`surface_open` → `surface_update` × N), the same shape a real A2A / AG-UI / SSE
   transport would deliver.
-- **Round-trip events** — clicking a rendered button bubbles a semantic `action` back (e.g.
-  `view_role`), demonstrating the event/round-trip model A2UI requires.
-- **Agent-side emission** — `emitter.ts` composes a valid A2UI stream from a small intent payload
-  (`{ title, tags, summary, actions }`), using only the catalog vocabulary.
+- **LLM emission** — type a free-text intent and **"✨ Generate (LLM / DeepSeek)"** calls the
+  server, which prompts DeepSeek (grounded in the catalog) and returns an A2UI stream.
+- **Round-trip loop** — clicking a rendered button bubbles a semantic `action` back and the agent
+  *responds* with a follow-up surface (`view_role` → role details → `apply` → confirmation).
+- **Agent-side emission** — `emitter.ts` is the deterministic, no-key emitter; `server.mjs` /
+  `api/a2ui.ts` is the DeepSeek LLM emitter. Both compose only from the catalog vocabulary.
 - **Validation gate** — `validate.ts` checks every node against the catalog allow-list and prop
-  schema before render. Try **"✗ Emit invalid"** to see it reject an unknown component.
+  schema *before* render; invalid output is blocked, not silently shown. Try **"✗ Emit invalid"**.
 
 ## Run
 
@@ -57,15 +59,20 @@ npm install
 npm run dev        # Vite dev server → http://localhost:5175 (Simulate + Live via proxy)
 ```
 
-**Live SSE mode** (streams over a real `EventSource`, no Kafka/Docker):
+**Full loop (deterministic + LLM) — needs the DeepSeek key:**
 
 ```bash
-npm run build      # typecheck + production build
-npm start          # Node server → http://localhost:3001 (serves dist/ + /a2ui/stream)
+# 1. put your key in the gitignored .env (never commit it)
+echo 'DEEPSEEK_API_KEY=sk-...' > .env
+
+# 2. build + start the Node server (serves dist/ + /a2ui/* on :3001)
+npm run build
+npm start          # loads .env via --env-file-if-exists
 ```
 
-Then click **"🔌 Connect live stream"** in the app. With no server running, **Simulate** mode
-replays the identical event shapes locally.
+Open **http://localhost:3001** → click **"⚙ Emit (deterministic agent)"** (no key needed), or type a
+prompt and click **"✨ Generate (LLM / DeepSeek)"**. With no key set, the LLM button reports a 503
+and the deterministic emitter remains available.
 
 ## Deploy
 
@@ -75,8 +82,9 @@ Self-contained (Strata vendored in `vendor/`), so it deploys anywhere that runs 
 npx vercel          # one-time login, then follow the prompts (auto-detects Vite)
 ```
 
-`vercel.json` sets the build command + SPA rewrite. The static build (Simulate mode) works on any
-static host; the `server.mjs` SSE endpoint needs a Node host (Render/Railway/Fly) for Live mode.
+`vercel.json` sets the build command + SPA rewrite. The static build (deterministic/Simulate mode)
+works on any static host. The LLM path runs in a **Vercel Function** (`api/a2ui.ts`) that reads
+`DEEPSEEK_API_KEY` from a **Secret** environment variable (set in the Vercel dashboard).
 
 ## Stack
 
@@ -89,10 +97,10 @@ static host; the `server.mjs` SSE endpoint needs a Node host (Render/Railway/Fly
 | Requirement | Where it shows up here |
 |---|---|
 | Lead adoption of Google's A2UI | `src/a2ui/types.ts` (declarative surface model) + `renderer.tsx` (host renderer) |
-| Agent-side emission | `src/a2ui/emitter.ts` — deterministic intent → A2UI stream |
+| Agent-side emission | `src/a2ui/emitter.ts` (deterministic) + `server.mjs` / `api/a2ui.ts` (DeepSeek LLM) |
 | Validation / trust boundary | `src/a2ui/validate.ts` + `catalog-schema.ts` — allow-list + prop-schema gate |
 | Renderer strategy / component catalog | `src/a2ui/catalog.tsx` — name → component registry (allow-list) |
-| Event / round-trip model | `events` bindings → `onEvent` actions |
+| Event / round-trip model | `events` bindings → `onEvent` → `respondToAction` (agent responds) |
 | "UI as data, not executable code" | JSON payload is pure data; the renderer is the only code path |
 | AI-native SDLC | built with Claude Code; ADRs + review gates in `docs/` |
 | Design system as single catalog | renders through `@jieli/strata-ui` (Strata) |

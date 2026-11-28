@@ -29,8 +29,8 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const { intent } = await request.json();
-    const content = await callDeepSeek(apiKey, intent);
+    const { intent, errors } = await request.json();
+    const content = await callDeepSeek(apiKey, intent, errors ?? []);
     const { events } = JSON.parse(content);
     return Response.json({ events });
   } catch (err) {
@@ -41,16 +41,22 @@ export async function POST(request: Request) {
   }
 }
 
-async function callDeepSeek(apiKey: string, intent: string) {
+async function callDeepSeek(apiKey: string, intent: string, errors: string[] = []) {
+  const userMessages = errors.length
+    ? [
+        { role: "user", content: intent },
+        {
+          role: "user",
+          content: `Your previous output was rejected by the validation gate for these reasons:\n${errors.join("\n")}\n\nRegenerate a valid output.`,
+        },
+      ]
+    : [{ role: "user", content: intent }];
   const res = await fetch("https://api.deepseek.com/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: "deepseek-chat",
-      messages: [
-        { role: "system", content: CATALOG_PROMPT },
-        { role: "user", content: intent },
-      ],
+      messages: [{ role: "system", content: CATALOG_PROMPT }, ...userMessages],
       response_format: { type: "json_object" },
       temperature: 0.2,
     }),

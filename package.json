@@ -7,7 +7,7 @@
     "dev": "vite --port 5175",
     "build": "tsc --noEmit && vite build",
     "build:ghpages": "tsc --noEmit && vite build --base=/a2ui-strata-renderer/",
-    "start": "node server.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
