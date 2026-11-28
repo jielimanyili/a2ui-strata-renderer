@@ -1,129 +1,410 @@
+/* ------------------------------------------------------------------ */
+/*  A2UI → Strata renderer — demo chrome                               */
+/*  Built on the Strata design tokens (var(--strata-*)) so the shell    */
+/*  and the rendered surface share one system.                         */
+/* ------------------------------------------------------------------ */
+
 :root {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #1a1a1a;
-  background: #f5f5f7;
+  font-family: var(--strata-font-sans);
+  color: var(--strata-color-foreground);
+  background: var(--strata-color-gray-50);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 500px at 50% -200px, var(--strata-color-primary-50), transparent 70%),
+    linear-gradient(180deg, #ffffff 0%, var(--strata-color-gray-50) 100%);
 }
 
 .app {
-  max-width: 1120px;
+  max-width: 1160px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 56px 32px 48px;
 }
 
-.header h1 {
-  margin: 0 0 4px;
-  font-size: 22px;
+/* ---- Masthead ----------------------------------------------------- */
+
+.masthead {
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto 40px;
 }
 
-.subtitle {
+.eyebrow {
   margin: 0 0 16px;
-  color: #666;
-}
-
-.status {
-  color: #666;
-  font-size: 13px;
-  margin: -8px 0 16px;
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.actions button {
-  padding: 8px 14px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.actions button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.panel {
-  border: 1px solid #e2e2e6;
-  border-radius: 8px;
-  padding: 16px;
-  background: #fff;
-  min-height: 320px;
-}
-
-.panel h2 {
-  margin: 0 0 8px;
-  font-size: 13px;
+  font-size: 11px;
+  font-weight: var(--strata-font-weight-semibold);
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #666;
+  color: var(--strata-color-accent);
 }
 
-.json {
+.headline {
+  margin: 0;
+  font-size: clamp(1.9rem, 4.5vw, 3rem);
+  font-weight: var(--strata-font-weight-semibold);
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  color: var(--strata-color-foreground);
+  text-wrap: balance;
+}
+
+.headline em {
+  font-style: normal;
+  color: var(--strata-color-accent);
+}
+
+.lede {
+  margin: 20px auto 0;
+  max-width: 560px;
+  font-size: var(--strata-font-size-base);
+  line-height: 1.6;
+  color: var(--strata-color-muted-foreground);
+  text-wrap: pretty;
+}
+
+.lede code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.9em;
+  color: var(--strata-color-gray-700);
+  background: var(--strata-color-gray-100);
+  padding: 1px 5px;
+  border-radius: var(--strata-radius-sm);
+}
+
+/* ---- Composer ------------------------------------------------------ */
+
+.composer {
+  display: flex;
+  gap: var(--strata-space-2);
+  max-width: 680px;
+  margin: 0 auto 44px;
+  padding: var(--strata-space-2);
+  background: var(--strata-color-background);
+  border: 1px solid var(--strata-color-border);
+  border-radius: var(--strata-radius-lg);
+  box-shadow: var(--strata-shadow-sm);
+  transition: box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.composer:focus-within {
+  border-color: var(--strata-color-accent);
+  box-shadow: 0 0 0 3px var(--strata-color-primary-100), var(--strata-shadow-sm);
+}
+
+.composer input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0 var(--strata-space-3);
+  font-family: inherit;
+  font-size: var(--strata-font-size-base);
+  color: var(--strata-color-foreground);
+}
+
+.composer input:focus {
+  outline: none;
+}
+
+.composer input::placeholder {
+  color: var(--strata-color-muted-foreground);
+}
+
+.composer .strata-button {
+  flex-shrink: 0;
+}
+
+/* ---- Stage --------------------------------------------------------- */
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--strata-space-6);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .stage {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stage-label {
+  font-size: 11px;
+  font-weight: var(--strata-font-weight-semibold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--strata-color-muted-foreground);
+  margin: 0 0 var(--strata-space-3);
+}
+
+/* Artboard — the generated surface sits on a dotted design canvas. */
+.artboard {
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--strata-space-8);
+  border-radius: var(--strata-radius-lg);
+  border: 1px solid var(--strata-color-border);
+  background-color: #fbfcfe;
+  background-image: radial-gradient(circle, var(--strata-color-gray-200) 1px, transparent 1px);
+  background-size: 18px 18px;
+  box-shadow: inset 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+.artboard > * {
+  animation: rise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Empty state */
+.empty {
+  text-align: center;
+  max-width: 340px;
+}
+
+.empty-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--strata-radius-full);
+  background: var(--strata-color-primary-100);
+  color: var(--strata-color-accent);
+  font-size: 22px;
+  margin-bottom: var(--strata-space-4);
+}
+
+.empty-title {
+  margin: 0 0 var(--strata-space-2);
+  font-size: var(--strata-font-size-lg);
+  font-weight: var(--strata-font-weight-semibold);
+  color: var(--strata-color-foreground);
+}
+
+.empty-hint {
+  margin: 0;
+  font-size: var(--strata-font-size-sm);
+  color: var(--strata-color-muted-foreground);
+  line-height: 1.55;
+}
+
+/* Composing state */
+.composing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--strata-space-3);
+  color: var(--strata-color-muted-foreground);
+  font-size: var(--strata-font-size-sm);
+}
+
+.composing .pulse {
+
+/* ---- Side panels --------------------------------------------------- */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--strata-space-6);
+}
+
+/* JSON payload — dark code panel */
+.code {
+  border-radius: var(--strata-radius-lg);
+  overflow: hidden;
+  background: var(--strata-color-gray-900);
+  box-shadow: var(--strata-shadow-sm);
+}
+
+.code-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 14px;
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+}
+
+.code-bar .dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.code-bar .dot:nth-child(1) { background: #f87171; }
+.code-bar .dot:nth-child(2) { background: #fbbf24; }
+.code-bar .dot:nth-child(3) { background: #34d399; }
+
+.code-bar .code-title {
+  margin-left: var(--strata-space-2);
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 12px;
+  color: #94a3b8;
+}
+
+.code pre {
+  margin: 0;
+  padding: 16px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #cbd5e1;
   white-space: pre-wrap;
   word-break: break-word;
-  background: #0f172a;
-  color: #e2e8f0;
-  padding: 12px;
-  border-radius: 6px;
+  max-height: 380px;
   overflow: auto;
-  max-height: 440px;
 }
 
-.surface {
-  padding: 12px;
-  border: 1px dashed #ccc;
-  border-radius: 6px;
-  min-height: 120px;
-  background: #fbfbfc;
+.code pre .placeholder {
+  color: #64748b;
 }
 
-.muted {
-  color: #999;
+/* Activity feed */
+.activity {
+  border: 1px solid var(--strata-color-border);
+  border-radius: var(--strata-radius-lg);
+  background: var(--strata-color-background);
+  padding: var(--strata-space-5);
 }
 
-.intents {
+.activity h2 {
+  margin: 0 0 var(--strata-space-3);
+  font-size: 11px;
+  font-weight: var(--strata-font-weight-semibold);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--strata-color-muted-foreground);
+}
+
+.timeline {
   list-style: none;
+  margin: 0;
   padding: 0;
-  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--strata-space-2);
 }
 
-.intents li {
-  font-size: 13px;
-  padding: 4px 0;
-  border-bottom: 1px solid #f0f0f0;
+.timeline li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--strata-space-3);
+  font-size: var(--strata-font-size-sm);
+  color: var(--strata-color-gray-700);
 }
 
-.a2ui-unknown {
-  color: #b91c1c;
-  font-family: monospace;
-  font-size: 13px;
+.timeline li::before {
+  content: "";
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-bottom: 1px;
+  border-radius: 50%;
+  background: var(--strata-color-accent);
 }
+
+.timeline code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  color: var(--strata-color-foreground);
+}
+
+.timeline .muted {
+  color: var(--strata-color-muted-foreground);
+}
+
+/* ---- Footer -------------------------------------------------------- */
 
 .footer {
-  margin-top: 16px;
-  color: #999;
-  font-size: 12px;
+  margin-top: 44px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--strata-color-muted-foreground);
 }
 
-code {
-  background: #f1f1f3;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-family: ui-monospace, Menlo, monospace;
+.footer a {
+  color: var(--strata-color-accent);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}
+
+/* ---- A2UI host elements + surface text ----------------------------- */
+
+/* Host elements are layout wrappers; make them block so they don't collapse
+   to inline boxes inside the flex Column/Row. */
+a2ui-react-card,
+a2ui-react-column,
+a2ui-react-row,
+a2ui-react-text,
+a2ui-react-heading,
+a2ui-react-cardtitle,
+a2ui-react-carddescription,
+a2ui-react-badge,
+a2ui-react-button {
+  display: block;
+}
+
+/* Leaf text/heading styles used by the renderer catalog (strataCatalog.tsx). */
+.strata-text {
+  display: block;
+  font-size: var(--strata-font-size-base);
+  line-height: 1.55;
+  color: var(--strata-color-foreground);
+}
+
+.strata-heading {
+  margin: 0;
+  font-size: var(--strata-font-size-xl);
+  font-weight: var(--strata-font-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--strata-color-foreground);
+}
+
+/* Error notice */
+.error-note {
+  margin: 0 auto 32px;
+  max-width: 680px;
+  padding: 12px 16px;
+  border-radius: var(--strata-radius-md);
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: var(--strata-font-size-sm);
+  line-height: 1.5;
+}
+
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--strata-color-accent);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
 }

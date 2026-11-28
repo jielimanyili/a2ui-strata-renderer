@@ -120,7 +120,7 @@ const ButtonApi = {
 // ---- React implementations ----------------------------------------------
 
 const A2uiText = createComponentImplementation(TextApi, ({ props }) => (
-  <p className="strata-text">{props.text}</p>
+  <span className="strata-text">{props.text}</span>
 ));
 
 const A2uiHeading = createComponentImplementation(HeadingApi, ({ props }) => (
