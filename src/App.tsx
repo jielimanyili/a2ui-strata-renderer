@@ -24,6 +24,7 @@ export default function App() {
   const { root, nodes, events, busy, handleEvent, reset, setBusy } = useA2UISurface();
   const [intents, setIntents] = useState<string[]>([]);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
+  const [llmIntent, setLlmIntent] = useState("");
   const live = useA2UILive(handleEvent);
 
   const surface: A2UISurface | null = root ? { version: "0.1", root, nodes } : null;
@@ -89,6 +90,41 @@ export default function App() {
     if (result.ok) void streamThrough(response);
   };
 
+  const generateLlm = async () => {
+    const intent = llmIntent.trim();
+    if (!intent) return;
+    reset();
+    setIntents([]);
+    setValidation(null);
+    setBusy(true);
+    let events: A2UIStreamEvent[] | null = null;
+    try {
+      const res = await fetch("/a2ui/emit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setValidation({ ok: false, errors: [{ message: data.error ?? "LLM emit failed" }] });
+        return;
+      }
+      events = data.events as A2UIStreamEvent[];
+    } catch (err) {
+      setValidation({
+        ok: false,
+        errors: [{ message: err instanceof Error ? err.message : "LLM emit failed" }],
+      });
+      return;
+    } finally {
+      setBusy(false);
+    }
+    if (!events) return;
+    const result = validateEvents(events);
+    setValidation(result);
+    if (result.ok) await streamThrough(events);
+  };
+
   return (
     <div className="app">
       <header className="header">
@@ -110,6 +146,17 @@ export default function App() {
           </button>
           <button onClick={connectLive} disabled={live.connected}>
             {live.connected ? "● Live (connected)" : "🔌 Connect live stream"}
+          </button>
+          <input
+            type="text"
+            style={{ padding: "6px 10px", minWidth: 260 }}
+            placeholder='e.g. "a card for a senior UI architect role"'
+            value={llmIntent}
+            onChange={(e) => setLlmIntent(e.target.value)}
+            disabled={busy}
+          />
+          <button onClick={generateLlm} disabled={busy || !llmIntent.trim()}>
+            {busy ? "Generating…" : "✨ Generate (LLM / DeepSeek)"}
           </button>
           <button
             onClick={() => {

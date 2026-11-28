@@ -18,11 +18,13 @@ hand-rolling prompt + JSON compilation.
 
 ## Decision
 
-1. **Add an LLM-backed emitter** that uses the **official A2UI TypeScript agent SDK**
-   (SkillGenerator + catalog negotiation) to: take a free-text user intent → ground a prompt in the
-   Strata catalog → call **DeepSeek** (OpenAI-compatible chat-completions API) → **compile the model
-   output into A2UI JSON** → hand it to the existing `validate.ts` gate → stream over SSE to the
-   existing renderer.
+1. **Add an LLM-backed emitter.** Take a free-text user intent → ground a prompt in the Strata
+   catalog (the `catalog-schema.ts` "catalog is the prompt" vocabulary) → call **DeepSeek**
+   (OpenAI-compatible chat-completions API) → **compile the model output into A2UI JSON** → hand it
+   to the existing `validate.ts` gate → render. First pass hand-rolls the server-side DeepSeek call
+   and grounds the prompt with `catalog-schema.ts`; the official A2UI TypeScript agent SDK
+   (SkillGenerator + catalog negotiation) is a later integration if the demo needs structured-output
+   at scale.
 2. **Register the Strata catalog** (`catalog-schema.ts` + `catalog.tsx`) with the SDK as the catalog
    the agent negotiates against — the same allow-list, now machine-consumed.
 3. **Keep the deterministic `emitter.ts`** as a no-API-key fallback and test path.

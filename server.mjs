@@ -21,6 +21,51 @@ const MIME = {
 
 const now = () => new Date().toISOString();
 
+// The catalog "is the prompt" — a compact description of the allow-list that
+// grounds the LLM's output. The authoritative gate is validate.ts (client).
+const CATALOG_PROMPT = [
+  "You compose declarative UI (A2UI) from a user request.",
+  "You may ONLY use these components:",
+  "- Card (container), Column (container), Row (container)",
+  "- CardTitle, CardDescription, Heading, Text (leaf: text)",
+  "- Button (leaf: text, variant: primary|secondary|ghost)",
+  "- Badge (leaf: text, variant: primary|default|outline|destructive)",
+  "",
+  'Respond with ONLY a JSON object of the form: { "events": [ ... ] },',
+  "where each element is an A2UI stream event:",
+  '{ "type": "surface_open" | "surface_update", "surfaceId": "demo", "root": "card", "nodes": [ ... ] }',
+  'A node is { "id", "component", "props"?, "children"?, "events"? }.',
+  'Leaf nodes: "props": { "text": "..." }.',
+  'Container nodes: "children": ["child-id", ...].',
+  'Buttons may include "events": [{ "on": "click", "action": "view_role" | "dismiss" }].',
+  "Compose one small card answering the request. Output only JSON.",
+].join("\n");
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function callDeepSeek(apiKey, intent) {
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: "deepseek-chat",
+      messages: [
+        { role: "system", content: CATALOG_PROMPT },
+        { role: "user", content: intent },
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+    }),
+  });
+  if (!res.ok) throw new Error(`DeepSeek ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
 
@@ -47,6 +92,29 @@ const server = http.createServer(async (req, res) => {
     }, 500);
 
     req.on("close", () => clearInterval(timer));
+    return;
+  }
+
+  // LLM emit — POST a free-text intent, return A2UI events composed by DeepSeek.
+  if (url.pathname === "/a2ui/emit" && req.method === "POST") {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    const apiKey = process.env.DEEPSEEK_API_KEY;
+    if (!apiKey) {
+      res.writeHead(503, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "DEEPSEEK_API_KEY not set (deterministic fallback only)" }));
+      return;
+    }
+    try {
+      const { intent } = JSON.parse(await readBody(req));
+      const content = await callDeepSeek(apiKey, intent);
+      const { events } = JSON.parse(content);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ events }));
+    } catch (err) {
+      res.writeHead(502, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: `LLM emit failed: ${err.message}` }));
+    }
     return;
   }
 

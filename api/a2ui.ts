@@ -1,0 +1,61 @@
+// Vercel Function (production) — the server-side DeepSeek emitter.
+// Mirrors server.mjs's POST /a2ui/emit. Reads DEEPSEEK_API_KEY from a Secret
+// environment variable (server-side only; never reaches the client).
+
+const CATALOG_PROMPT = [
+  "You compose declarative UI (A2UI) from a user request.",
+  "You may ONLY use these components:",
+  "- Card (container), Column (container), Row (container)",
+  "- CardTitle, CardDescription, Heading, Text (leaf: text)",
+  "- Button (leaf: text, variant: primary|secondary|ghost)",
+  "- Badge (leaf: text, variant: primary|default|outline|destructive)",
+  "",
+  'Respond with ONLY a JSON object of the form: { "events": [ ... ] },',
+  "where each element is an A2UI stream event:",
+  '{ "type": "surface_open" | "surface_update", "surfaceId": "demo", "root": "card", "nodes": [ ... ] }',
+  'A node is { "id", "component", "props"?, "children"?, "events"? }.',
+  'Leaf nodes: "props": { "text": "..." }.',
+  'Container nodes: "children": ["child-id", ...].',
+  'Buttons may include "events": [{ "on": "click", "action": "view_role" | "dismiss" }].',
+  "Compose one small card answering the request. Output only JSON.",
+].join("\n");
+
+export async function POST(request: Request) {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) {
+    return Response.json(
+      { error: "DEEPSEEK_API_KEY not set (deterministic fallback only)" },
+      { status: 503 },
+    );
+  }
+  try {
+    const { intent } = await request.json();
+    const content = await callDeepSeek(apiKey, intent);
+    const { events } = JSON.parse(content);
+    return Response.json({ events });
+  } catch (err) {
+    return Response.json(
+      { error: `LLM emit failed: ${err instanceof Error ? err.message : "unknown"}` },
+      { status: 502 },
+    );
+  }
+}
+
+async function callDeepSeek(apiKey: string, intent: string) {
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: "deepseek-chat",
+      messages: [
+        { role: "system", content: CATALOG_PROMPT },
+        { role: "user", content: intent },
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+    }),
+  });
+  if (!res.ok) throw new Error(`DeepSeek ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content ?? "";
+}
