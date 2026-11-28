@@ -3,7 +3,7 @@ import { A2UIRenderer } from "./a2ui/renderer";
 import { useA2UISurface } from "./a2ui/useA2UISurface";
 import { simulateJobMatch } from "./a2ui/simulate";
 import { useA2UILive } from "./sse/useA2UILive";
-import { emitMatchCard, type MatchIntent } from "./a2ui/emitter";
+import { emitMatchCard, respondToAction, type MatchIntent } from "./a2ui/emitter";
 import { validateEvents, type ValidationResult } from "./a2ui/validate";
 import type { A2UISurface, A2UIStreamEvent } from "./a2ui/types";
 
@@ -57,8 +57,9 @@ export default function App() {
     reset();
     setIntents([]);
     const stream = emitMatchCard(SAMPLE_INTENT);
-    setValidation(validateEvents(stream));
-    await streamThrough(stream);
+    const result = validateEvents(stream);
+    setValidation(result);
+    if (result.ok) await streamThrough(stream);
   };
 
   const emitInvalid = async () => {
@@ -75,11 +76,18 @@ export default function App() {
       ],
       timestamp: new Date().toISOString(),
     });
-    setValidation(validateEvents(stream));
-    await streamThrough(stream);
+    const result = validateEvents(stream);
+    setValidation(result);
+    if (result.ok) await streamThrough(stream);
   };
 
-  const onIntent = (action: string) => setIntents((prev) => [...prev, action]);
+  const onIntent = (action: string) => {
+    setIntents((prev) => [...prev, action]);
+    const response = respondToAction(action);
+    const result = validateEvents(response);
+    setValidation(result);
+    if (result.ok) void streamThrough(response);
+  };
 
   return (
     <div className="app">

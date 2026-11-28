@@ -77,3 +77,70 @@ export function emitMatchCard(intent: MatchIntent): A2UIStreamEvent[] {
 
   return [open, title, badges, summary, actions];
 }
+
+// The round-trip responder: given a user action, emit the agent's follow-up.
+// Deterministic for now (a switch on the action). The LLM version takes the
+// current surface + action and composes the response (ADR-004 Decision 5).
+export function respondToAction(action: string): A2UIStreamEvent[] {
+  const surfaceId = "demo";
+  const t = now();
+
+  if (action === "dismiss") {
+    return [{ type: "surface_close", surfaceId, timestamp: t }];
+  }
+
+  if (action === "view_role") {
+    return [
+      {
+        type: "surface_update",
+        surfaceId,
+        nodes: [
+          { id: "card", component: "Card", children: ["title", "desc", "actions"] },
+          { id: "title", component: "CardTitle", props: { text: "Senior Staff UI Architect — role details" } },
+          {
+            id: "desc",
+            component: "CardDescription",
+            props: {
+              text: "Requirements: A2UI, design systems, agent-driven UI. Remote/hybrid. The agent composed this follow-up in response to your 'view_role' action.",
+            },
+          },
+          { id: "actions", component: "Row", children: ["applyBtn", "dismissBtn"] },
+          {
+            id: "applyBtn",
+            component: "Button",
+            props: { variant: "primary", text: "Apply" },
+            events: [{ on: "click", action: "apply" }],
+          },
+          {
+            id: "dismissBtn",
+            component: "Button",
+            props: { variant: "ghost", text: "Dismiss" },
+            events: [{ on: "click", action: "dismiss" }],
+          },
+        ],
+        timestamp: t,
+      },
+    ];
+  }
+
+  if (action === "apply") {
+    return [
+      {
+        type: "surface_update",
+        surfaceId,
+        nodes: [
+          { id: "card", component: "Card", children: ["title", "desc"] },
+          { id: "title", component: "CardTitle", props: { text: "Applied ✓" } },
+          {
+            id: "desc",
+            component: "CardDescription",
+            props: { text: "Agent responded to 'apply' — the round-trip loop is complete." },
+          },
+        ],
+        timestamp: t,
+      },
+    ];
+  }
+
+  return [];
+}
