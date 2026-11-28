@@ -8,6 +8,10 @@ export default defineConfig({
   server: {
     port: 5175,
     proxy: {
+      "/api": {
+        target: "http://localhost:3001",
+        changeOrigin: true,
+      },
       "/a2ui": {
         target: "http://localhost:3001",
         changeOrigin: true,

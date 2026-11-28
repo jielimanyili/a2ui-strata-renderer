@@ -20,23 +20,37 @@ const CATALOG_PROMPT = [
   "Compose one small card answering the request. Output only JSON.",
 ].join("\n");
 
+const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
+
+// Answer the browser's CORS preflight (OPTIONS) so the POST can proceed.
+export async function OPTIONS() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+    },
+  });
+}
+
 export async function POST(request: Request) {
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) {
     return Response.json(
       { error: "DEEPSEEK_API_KEY not set (deterministic fallback only)" },
-      { status: 503 },
+      { status: 503, headers: CORS_HEADERS },
     );
   }
   try {
     const { intent, errors } = await request.json();
     const content = await callDeepSeek(apiKey, intent, errors ?? []);
     const { events } = JSON.parse(content);
-    return Response.json({ events });
+    return Response.json({ events }, { headers: CORS_HEADERS });
   } catch (err) {
     return Response.json(
       { error: `LLM emit failed: ${err instanceof Error ? err.message : "unknown"}` },
-      { status: 502 },
+      { status: 502, headers: CORS_HEADERS },
     );
   }
 }

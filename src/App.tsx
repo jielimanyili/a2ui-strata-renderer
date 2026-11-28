@@ -92,7 +92,7 @@ export default function App() {
   };
 
   const emitViaLlm = async (intent: string, errors?: string[]): Promise<A2UIStreamEvent[]> => {
-    const res = await fetch("/a2ui/emit", {
+    const res = await fetch("/api/a2ui", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(errors ? { intent, errors } : { intent }),

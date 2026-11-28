@@ -102,7 +102,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // LLM emit — POST a free-text intent, return A2UI events composed by DeepSeek.
-  if (url.pathname === "/a2ui/emit" && req.method === "POST") {
+  if (url.pathname === "/api/a2ui" && req.method === "POST") {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
     const apiKey = process.env.DEEPSEEK_API_KEY;
@@ -121,6 +121,17 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(502, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: `LLM emit failed: ${err.message}` }));
     }
+    return;
+  }
+
+  // CORS preflight for the LLM emit endpoint.
+  if (url.pathname === "/api/a2ui" && req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+    });
+    res.end();
     return;
   }
 
