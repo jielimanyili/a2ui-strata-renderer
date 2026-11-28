@@ -1,24 +1,15 @@
-// Vercel Function (production) — the server-side DeepSeek emitter.
-// Mirrors server.mjs's POST /a2ui/emit. Reads DEEPSEEK_API_KEY from a Secret
-// environment variable (server-side only; never reaches the client).
+// Vercel Function (production) — the server-side A2UI v1.0 agent.
+// Mirrors server.mjs. Uses @a2ui/agent + DeepSeek. Reads DEEPSEEK_API_KEY from
+// a Secret environment variable (server-side only; never reaches the client).
+//
+// The catalog is imported as JSON (not read from disk) because a Vercel
+// Function has no stable filesystem path for it.
 
-const CATALOG_PROMPT = [
-  "You compose declarative UI (A2UI) from a user request.",
-  "You may ONLY use these components:",
-  "- Card (container), Column (container), Row (container)",
-  "- CardTitle, CardDescription, Heading, Text (leaf: text)",
-  "- Button (leaf: text, variant: primary|secondary|ghost)",
-  "- Badge (leaf: text, variant: primary|default|outline|destructive)",
-  "",
-  'Respond with ONLY a JSON object of the form: { "events": [ ... ] },',
-  "where each element is an A2UI stream event:",
-  '{ "type": "surface_open" | "surface_update", "surfaceId": "demo", "root": "card", "nodes": [ ... ] }',
-  'A node is { "id", "component", "props"?, "children"?, "events"? }.',
-  'Leaf nodes: "props": { "text": "..." }.',
-  'Container nodes: "children": ["child-id", ...].',
-  'Buttons may include "events": [{ "on": "click", "action": "view_role" | "dismiss" }].',
-  "Compose one small card answering the request. Output only JSON.",
-].join("\n");
+import { A2uiGenerator, Catalog, CatalogConfig, readRendererCapabilities } from "@a2ui/agent";
+import catalogDoc from "../catalog.json";
+
+const componentCatalog = new CatalogConfig(Catalog.fromJson(catalogDoc));
+const generator = new A2uiGenerator([componentCatalog]);
 
 const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
 
@@ -37,16 +28,26 @@ export async function OPTIONS() {
 export async function POST(request: Request) {
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) {
-    return Response.json(
-      { error: "DEEPSEEK_API_KEY not set (deterministic fallback only)" },
-      { status: 503, headers: CORS_HEADERS },
-    );
+    return Response.json({ error: "DEEPSEEK_API_KEY not set" }, { status: 503, headers: CORS_HEADERS });
   }
   try {
-    const { intent, errors } = await request.json();
-    const content = await callDeepSeek(apiKey, intent, errors ?? []);
-    const { events } = JSON.parse(content);
-    return Response.json({ events }, { headers: CORS_HEADERS });
+    const body = await request.json();
+    const intent = String(body.intent ?? "");
+    const capabilities = readRendererCapabilities(body, "1.0");
+    if (!capabilities) {
+      return Response.json(
+        { error: "a2uiRendererCapabilities missing from request" },
+        { status: 400, headers: CORS_HEADERS },
+      );
+    }
+    const processor = generator.createProcessor(capabilities);
+    const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components.\n\n${processor.promptSnippet}`;
+    const llmResponse = await callDeepSeek(apiKey, systemPrompt, intent);
+    const messages: unknown[] = [];
+    for (const part of processor.parseResponse(llmResponse)) {
+      if (part.type === "a2ui") messages.push(...part.a2ui);
+    }
+    return Response.json({ messages }, { headers: CORS_HEADERS });
   } catch (err) {
     return Response.json(
       { error: `LLM emit failed: ${err instanceof Error ? err.message : "unknown"}` },
@@ -55,23 +56,17 @@ export async function POST(request: Request) {
   }
 }
 
-async function callDeepSeek(apiKey: string, intent: string, errors: string[] = []) {
-  const userMessages = errors.length
-    ? [
-        { role: "user", content: intent },
-        {
-          role: "user",
-          content: `Your previous output was rejected by the validation gate for these reasons:\n${errors.join("\n")}\n\nRegenerate a valid output.`,
-        },
-      ]
-    : [{ role: "user", content: intent }];
+async function callDeepSeek(apiKey: string, systemPrompt: string, userMessage: string) {
   const res = await fetch("https://api.deepseek.com/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: "deepseek-chat",
-      messages: [{ role: "system", content: CATALOG_PROMPT }, ...userMessages],
-      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage },
+      ],
+      // Direct JSON wraps the payload in <a2ui-json> tags, so no json_object mode.
       temperature: 0.2,
     }),
   });

@@ -48,3 +48,22 @@ Integrate the official A2UI SDK:
 **Follow-on decisions (during implementation)**
 - Exact transport: HTTP POST (request-response) vs. SSE streaming for the v1.0 messages.
 - Whether to keep the deterministic emitter as a no-key fallback (likely yes, re-emitted as v1.0).
+
+## Implementation (resolved)
+
+- **Catalog:** `catalog.json` (Strata as a v1.0 JSON-Schema document — `components` +
+  `functions`, `anyComponent`/`anyFunction` `$defs`) loads and validates via
+  `CatalogConfig.fromPath`. Renderer mirror: `src/a2ui/v1/strataCatalog.tsx` (Zod APIs +
+  `createComponentImplementation` + `Catalog`). Agent-side `Button` omits the `Checkable`
+  mixin so the agent catalog and the renderer's prop schemas stay in lockstep.
+- **Agent:** `server.mjs` / `api/a2ui.ts` use `@a2ui/agent` (`CatalogConfig` → `A2uiGenerator`
+  → `createProcessor(capabilities)` → append `promptSnippet` → DeepSeek → `parseResponse`).
+  Direct JSON output uses `<a2ui-json>` tags, so DeepSeek is called **without** `json_object`
+  mode. `readRendererCapabilities(body, "1.0")` reads the client's capabilities.
+- **Transport:** HTTP POST `/api/a2ui` with `a2uiRendererCapabilities` negotiation; the client
+  sends `MessageProcessor.getRendererCapabilities({ versions: ["1.0"] })`.
+- **Renderer:** `App.tsx` uses `MessageProcessor` + `A2uiSurface`; surfaces are tracked via
+  `onSurfaceCreated`/`onSurfaceDeleted`. The v0.8 `types.ts`/`renderer.tsx`/`catalog.tsx`/
+  `validate.ts`/`emitter.ts` are superseded (still on the prior branch).
+- **Fallback:** the deterministic no-key fallback is now a hardcoded v1.0 `createSurface`
+  fixture (the "Replay" button), not the old v0.8 emitter.
