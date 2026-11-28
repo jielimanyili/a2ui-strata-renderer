@@ -4,12 +4,11 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { A2uiGenerator, CatalogConfig, readRendererCapabilities } from "@a2ui/agent";
 
-// Minimal dependency-free server: serves the built app (dist/) plus a live
-// A2UI/SSE endpoint. Run `npm run build && npm start`, then open :3001.
-// `npm run dev` (Vite) proxies `/a2ui/*` here so Live mode works in dev too.
+// Minimal dependency-free server: serves the built app (dist/) and the A2UI
+// agent endpoint (/api/a2ui). Run `npm run build && npm start`, then open :3001.
+// `npm run dev` (Vite) proxies `/api` here so the agent works in dev too.
 
 const DIST = fileURLToPath(new URL("./dist", import.meta.url));
-const EVENTS_PATH = fileURLToPath(new URL("./src/a2ui/events.json", import.meta.url));
 const PORT = process.env.PORT || 3001;
 
 const MIME = {
@@ -19,8 +18,6 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".json": "application/json",
 };
-
-const now = () => new Date().toISOString();
 
 // The Strata catalog is the source of truth for the agent. The model composes
 // from the allow-list and the SDK (A2uiGenerator + parseResponse) rejects
@@ -58,40 +55,14 @@ async function callDeepSeek(apiKey, systemPrompt, userMessage) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
 
-  // Live A2UI stream — replays the shared event payload over SSE.
-  if (url.pathname === "/a2ui/stream") {
-    res.writeHead(200, {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-      "Access-Control-Allow-Origin": "*",
-    });
-    res.write(": connected\n\n");
-
-    const events = JSON.parse(await readFile(EVENTS_PATH, "utf8"));
-    let i = 0;
-    const timer = setInterval(() => {
-      if (i >= events.length) {
-        clearInterval(timer);
-        res.write("event: done\ndata: {}\n\n");
-        res.end();
-        return;
-      }
-      res.write(`data: ${JSON.stringify({ ...events[i++], timestamp: now() })}\n\n`);
-    }, 500);
-
-    req.on("close", () => clearInterval(timer));
-    return;
-  }
-
-  // LLM emit — POST a free-text intent, return A2UI events composed by DeepSeek.
+  // LLM emit — POST a free-text intent, return validated A2UI v1.0 messages.
   if (url.pathname === "/api/a2ui" && req.method === "POST") {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
     const apiKey = process.env.DEEPSEEK_API_KEY;
     if (!apiKey) {
       res.writeHead(503, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "DEEPSEEK_API_KEY not set (deterministic fallback only)" }));
+      res.end(JSON.stringify({ error: "DEEPSEEK_API_KEY not set" }));
       return;
     }
     try {
