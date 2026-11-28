@@ -11,6 +11,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@a2ui/agent": "^0.2.1",
+    "@a2ui/react": "^0.16.1",
+    "@a2ui/web_core": "^0.16.1",
     "@jieli/strata-ui": "file:vendor/@jieli/strata-ui",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
