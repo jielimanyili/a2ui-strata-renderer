@@ -6,7 +6,7 @@
 // Function has no stable filesystem path for it.
 
 import { A2uiGenerator, Catalog, CatalogConfig, readRendererCapabilities } from "@a2ui/agent";
-import catalogDoc from "../catalog.json";
+import catalogDoc from "../catalog.json" with { type: "json" };
 
 const componentCatalog = new CatalogConfig(Catalog.fromJson(catalogDoc));
 const generator = new A2uiGenerator([componentCatalog]);
