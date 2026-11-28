@@ -72,19 +72,13 @@
     },
     "Button": {
       "type": "object",
-      "allOf": [
-        { "$ref": "common_types.json#/$defs/Checkable" },
-        {
-          "type": "object",
-          "properties": {
-            "component": { "const": "Button" },
-            "child": { "$ref": "common_types.json#/$defs/Child", "description": "The ID of the child component. Use a Text component for a labeled button." },
-            "variant": { "type": "string", "enum": ["primary", "secondary", "ghost"], "default": "primary" },
-            "action": { "$ref": "common_types.json#/$defs/Action" }
-          },
-          "required": ["component", "child", "action"]
-        }
-      ]
+      "properties": {
+        "component": { "const": "Button" },
+        "child": { "$ref": "common_types.json#/$defs/Child", "description": "The ID of the child component. Use a Text component for a labeled button." },
+        "variant": { "type": "string", "enum": ["primary", "secondary", "ghost"], "default": "primary" },
+        "action": { "$ref": "common_types.json#/$defs/Action" }
+      },
+      "required": ["component", "child", "action"]
     },
     "Badge": {
       "type": "object",

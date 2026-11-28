@@ -1,238 +1,194 @@
-import { useState } from "react";
-import { A2UIRenderer } from "./a2ui/renderer";
-import { useA2UISurface } from "./a2ui/useA2UISurface";
-import { simulateJobMatch } from "./a2ui/simulate";
-import { useA2UILive } from "./sse/useA2UILive";
-import { emitMatchCard, respondToAction, type MatchIntent } from "./a2ui/emitter";
-import { validateEvents, type ValidationResult } from "./a2ui/validate";
-import type { A2UISurface, A2UIStreamEvent } from "./a2ui/types";
+import { useEffect, useRef, useState } from "react";
+import { MessageProcessor } from "@a2ui/web_core";
+import type { ActionPayload } from "@a2ui/web_core";
+import { A2uiSurface } from "@a2ui/react";
+import { strataCatalog, CATALOG_ID } from "./a2ui/v1/strataCatalog";
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-// A deterministic sample intent — the "task" the agent is asked to render.
-const SAMPLE_INTENT: MatchIntent = {
-  surfaceId: "emitted-match-1",
-  title: "Senior Staff UI Architect — strong fit",
-  tags: ["Agent-driven UI", "A2UI", "Design system"],
-  summary:
-    "Emitted by the deterministic agent from a small intent payload, composed only from the Strata catalog, then validated against the allow-list before render.",
-  primaryAction: "View role",
-  secondaryAction: "Dismiss",
-};
+// A hardcoded v1.0 message list: createSurface carries the component tree and
+// the data model inline. This is the deterministic "fixture" the demo replays.
+const SAMPLE_MESSAGES = [
+  {
+    version: "1.0" as const,
+    createSurface: {
+      surfaceId: "strata-sample",
+      catalogId: CATALOG_ID,
+      components: [
+        { id: "root", component: "Card", child: "col" },
+        { id: "col", component: "Column", children: ["title", "badgeRow", "desc", "actions"] },
+        { id: "title", component: "CardTitle", text: { "@path": "/title" } },
+        { id: "badgeRow", component: "Row", children: ["badge"] },
+        { id: "badge", component: "Badge", text: { "@path": "/tag" }, variant: "primary" },
+        { id: "desc", component: "CardDescription", text: { "@path": "/summary" } },
+        { id: "actions", component: "Row", children: ["viewBtn", "dismissBtn"] },
+        {
+          id: "viewBtn",
+          component: "Button",
+          child: "viewLabel",
+          variant: "primary",
+          action: { event: { name: "view_role" } },
+        },
+        { id: "viewLabel", component: "Text", text: "View role" },
+        {
+          id: "dismissBtn",
+          component: "Button",
+          child: "dismissLabel",
+          variant: "ghost",
+          action: { event: { name: "dismiss" } },
+        },
+        { id: "dismissLabel", component: "Text", text: "Dismiss" },
+      ],
+      dataModel: {
+        title: "Senior Staff UI Architect — strong fit",
+        tag: "Agent-driven UI",
+        summary:
+          "Composed only from the Strata catalog, validated by the A2UI v1.0 SDK, then rendered through @a2ui/react.",
+      },
+    },
+  },
+];
 
 export default function App() {
-  const { root, nodes, events, busy, handleEvent, reset, setBusy } = useA2UISurface();
-  const [intents, setIntents] = useState<string[]>([]);
-  const [validation, setValidation] = useState<ValidationResult | null>(null);
-  const [llmIntent, setLlmIntent] = useState("");
-  const [llmError, setLlmError] = useState<string | null>(null);
-  const live = useA2UILive(handleEvent);
-
-  const surface: A2UISurface | null = root ? { version: "0.1", root, nodes } : null;
-
-  const play = async () => {
-    reset();
-    setIntents([]);
-    setValidation(null);
-    setBusy(true);
-    await simulateJobMatch(handleEvent);
-    setBusy(false);
-  };
-
-  const connectLive = () => {
-    reset();
-    setIntents([]);
-    setValidation(null);
-    live.connect();
-  };
-
-  const streamThrough = async (stream: A2UIStreamEvent[]) => {
-    setBusy(true);
-    for (const event of stream) {
-      await wait(500);
-      handleEvent(event);
-    }
-    setBusy(false);
-  };
-
-  const emit = async () => {
-    reset();
-    setIntents([]);
-    const stream = emitMatchCard(SAMPLE_INTENT);
-    const result = validateEvents(stream);
-    setValidation(result);
-    if (result.ok) await streamThrough(stream);
-  };
-
-  const emitInvalid = async () => {
-    reset();
-    setIntents([]);
-    const stream = emitMatchCard(SAMPLE_INTENT);
-    // Inject an unknown component to demonstrate the gate rejecting it.
-    stream.push({
-      type: "surface_update",
-      surfaceId: SAMPLE_INTENT.surfaceId,
-      nodes: [
-        { id: "card", component: "Card", children: ["title", "badgeRow", "desc", "actions", "evil"] },
-        { id: "evil", component: "ArbitraryWidget", props: { text: "should be rejected" } },
-      ],
-      timestamp: new Date().toISOString(),
+  // The processor is the single source of truth for surface state. `any[]` is
+  // a variance workaround: A2uiSurface wants SurfaceModel<ReactCatalogComponent>.
+  const processorRef = useRef<MessageProcessor | null>(null);
+  if (!processorRef.current) {
+    processorRef.current = new MessageProcessor([strataCatalog], (action: ActionPayload) => {
+      setLog((prev) => [...prev, `${action.name} · ${action.sourceComponentId}`]);
     });
-    const result = validateEvents(stream);
-    setValidation(result);
-    if (result.ok) await streamThrough(stream);
+  }
+  const processor = processorRef.current;
+
+  const [surfaces, setSurfaces] = useState<any[]>([]);
+  const [messages, setMessages] = useState<unknown[]>([]);
+  const [log, setLog] = useState<string[]>([]);
+  const [intent, setIntent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => setSurfaces(Array.from(processor.model.surfacesMap.values()));
+    const createdSub = processor.onSurfaceCreated(sync);
+    const deletedSub = processor.onSurfaceDeleted(sync);
+    sync();
+    return () => {
+      createdSub.unsubscribe();
+      deletedSub.unsubscribe();
+    };
+  }, [processor]);
+
+  const replay = () => {
+    setError(null);
+    processor.processMessages(SAMPLE_MESSAGES);
+    setMessages(SAMPLE_MESSAGES);
   };
 
-  const onIntent = (action: string) => {
-    setIntents((prev) => [...prev, action]);
-    const response = respondToAction(action);
-    const result = validateEvents(response);
-    setValidation(result);
-    if (result.ok) void streamThrough(response);
-  };
-
-  const emitViaLlm = async (intent: string, errors?: string[]): Promise<A2UIStreamEvent[]> => {
-    const res = await fetch("/api/a2ui", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(errors ? { intent, errors } : { intent }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? "LLM emit failed");
-    return data.events as A2UIStreamEvent[];
-  };
-
-  const generateLlm = async () => {
-    const intent = llmIntent.trim();
-    if (!intent) return;
-    reset();
-    setIntents([]);
-    setValidation(null);
-    setLlmError(null);
+  const generate = async () => {
+    const text = intent.trim();
+    if (!text) return;
     setBusy(true);
+    setError(null);
     try {
-      let events = await emitViaLlm(intent);
-      let result = validateEvents(events);
-
-      // Repair loop: feed the gate's errors back once (bounded retry).
-      if (!result.ok) {
-        const errors = result.errors.map((e) => e.message);
-        events = await emitViaLlm(intent, errors);
-        result = validateEvents(events);
-      }
-
-      if (result.ok) {
-        setValidation(result);
-        await streamThrough(events);
-      } else {
-        // Retries exhausted — fall back to the deterministic emitter.
-        setValidation({
-          ok: false,
-          errors: [
-            ...result.errors,
-            { message: "LLM output still invalid after repair — fell back to deterministic emitter" },
-          ],
-        });
-        await streamThrough(emitMatchCard(SAMPLE_INTENT));
-      }
+      // Ask the processor for its capabilities, send them to the agent so it
+      // can resolve the Strata catalog, then feed the validated v1.0 messages
+      // straight back into the processor.
+      const capabilities = processor.getRendererCapabilities({ versions: ["1.0"] });
+      const res = await fetch("/api/a2ui", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent: text, a2uiRendererCapabilities: capabilities }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "LLM emit failed");
+      const msgs = data.messages ?? [];
+      processor.processMessages(msgs);
+      setMessages(msgs);
     } catch (err) {
-      setLlmError(err instanceof Error ? err.message : "LLM emit failed");
+      setError(err instanceof Error ? err.message : "LLM emit failed");
     } finally {
       setBusy(false);
     }
   };
 
+  const reset = () => {
+    for (const surface of Array.from(processor.model.surfacesMap.values())) {
+      processor.processMessages({
+        version: "1.0" as const,
+        deleteSurface: { surfaceId: surface.id },
+      });
+    }
+    setMessages([]);
+    setLog([]);
+    setError(null);
+  };
+
   return (
     <div className="app">
       <header className="header">
-        <h1>Agent-Driven UI — A2UI → Strata renderer</h1>
+        <h1>Agent-Driven UI — A2UI v1.0 → Strata renderer</h1>
         <p className="subtitle">
-          A declarative A2UI payload (<em>UI as data</em>) rendered through the Strata React
-          component catalog. The agent only composes from the catalog allow-list — it never
-          emits executable code.
+          The official A2UI v1.0 SDK end-to-end: the agent composes only from the Strata
+          catalog, the server validates with <code>@a2ui/agent</code>, and the client renders
+          with <code>@a2ui/react</code>. UI as data — never executable code.
         </p>
         <div className="actions">
-          <button onClick={play} disabled={busy}>
-            {busy ? "Streaming…" : "▶ Replay fixture (events.json)"}
-          </button>
-          <button onClick={emit} disabled={busy}>
-            {busy ? "Emitting…" : "⚙ Emit (deterministic agent)"}
-          </button>
-          <button onClick={emitInvalid} disabled={busy}>
-            {busy ? "Emitting…" : "✗ Emit invalid (demo gate)"}
-          </button>
-          <button onClick={connectLive} disabled={live.connected}>
-            {live.connected ? "● Live (connected)" : "🔌 Connect live stream"}
+          <button onClick={replay} disabled={busy}>
+            ▶ Replay v1.0 fixture
           </button>
           <input
             type="text"
-            style={{ padding: "6px 10px", minWidth: 260 }}
+            style={{ padding: "6px 10px", minWidth: 280 }}
             placeholder='e.g. "a card for a senior UI architect role"'
-            value={llmIntent}
-            onChange={(e) => setLlmIntent(e.target.value)}
+            value={intent}
+            onChange={(e) => setIntent(e.target.value)}
             disabled={busy}
           />
-          <button onClick={generateLlm} disabled={busy || !llmIntent.trim()}>
-            {busy ? "Generating…" : "✨ Generate (LLM / DeepSeek)"}
+          <button onClick={generate} disabled={busy || !intent.trim()}>
+            {busy ? "Generating…" : "✨ Generate (DeepSeek)"}
           </button>
-          <button
-            onClick={() => {
-              reset();
-              setIntents([]);
-              setValidation(null);
-              live.disconnect();
-            }}
-            disabled={busy}
-          >
+          <button onClick={reset} disabled={busy}>
             Reset
           </button>
         </div>
         <div className="status">
-          {live.connected
-            ? "Live SSE connected — streaming from /a2ui/stream"
-            : "Simulate mode (no backend) · connect Live to stream over SSE"}
+          {surfaces.length === 0
+            ? "No surface yet — press ▶ Replay, or type an intent and Generate."
+            : `Rendering ${surfaces.length} surface${surfaces.length > 1 ? "s" : ""} (catalog ${CATALOG_ID})`}
         </div>
-        {validation && (
-          <div className="status">
-            {validation.ok
-              ? `✓ validation gate passed — ${validation.errors.length} errors`
-              : `✗ validation gate rejected — ${validation.errors.map((e) => e.message).join(" · ")}`}
-          </div>
-        )}
-        {llmError && <div className="status">✗ LLM emit failed — {llmError}</div>}
+        {error && <div className="status">✗ {error}</div>}
       </header>
 
       <main className="grid">
         <section className="panel">
-          <h2>1 · A2UI payload (JSON)</h2>
+          <h2>1 · A2UI v1.0 messages (JSON)</h2>
           <pre className="json">
-            {surface ? JSON.stringify(surface, null, 2) : "// empty — press ▶ Play"}
+            {messages.length ? JSON.stringify(messages, null, 2) : "// empty — press ▶ Replay"}
           </pre>
         </section>
 
         <section className="panel">
           <h2>2 · Rendered surface (Strata catalog)</h2>
           <div className="surface">
-            {surface ? (
-              <A2UIRenderer surface={surface} onEvent={onIntent} />
-            ) : (
+            {surfaces.length === 0 ? (
               <p className="muted">No surface yet.</p>
+            ) : (
+              surfaces.map((surface) => (
+                <A2uiSurface key={surface.id} surface={surface} />
+              ))
             )}
           </div>
-          <h2>Event / round-trip log</h2>
+          <h2>Round-trip log (actions)</h2>
           <ul className="intents">
-            {intents.length === 0 && <li className="muted">No user events yet.</li>}
-            {intents.map((a, i) => (
+            {log.length === 0 && <li className="muted">No actions yet — click a button.</li>}
+            {log.map((entry, i) => (
               <li key={i}>
-                ↩ agent intent: <code>{a}</code>
+                ↩ <code>{entry}</code>
               </li>
             ))}
           </ul>
         </section>
       </main>
 
-      <footer className="footer">stream events received: {events.length}</footer>
+      <footer className="footer">messages processed: {messages.length}</footer>
     </div>
   );
 }
-

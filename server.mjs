@@ -2,6 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { A2uiGenerator, CatalogConfig, readRendererCapabilities } from "@a2ui/agent";
 
 // Minimal dependency-free server: serves the built app (dist/) plus a live
 // A2UI/SSE endpoint. Run `npm run build && npm start`, then open :3001.
@@ -21,25 +22,12 @@ const MIME = {
 
 const now = () => new Date().toISOString();
 
-// The catalog "is the prompt" — a compact description of the allow-list that
-// grounds the LLM's output. The authoritative gate is validate.ts (client).
-const CATALOG_PROMPT = [
-  "You compose declarative UI (A2UI) from a user request.",
-  "You may ONLY use these components:",
-  "- Card (container), Column (container), Row (container)",
-  "- CardTitle, CardDescription, Heading, Text (leaf: text)",
-  "- Button (leaf: text, variant: primary|secondary|ghost)",
-  "- Badge (leaf: text, variant: primary|default|outline|destructive)",
-  "",
-  'Respond with ONLY a JSON object of the form: { "events": [ ... ] },',
-  "where each element is an A2UI stream event:",
-  '{ "type": "surface_open" | "surface_update", "surfaceId": "demo", "root": "card", "nodes": [ ... ] }',
-  'A node is { "id", "component", "props"?, "children"?, "events"? }.',
-  'Leaf nodes: "props": { "text": "..." }.',
-  'Container nodes: "children": ["child-id", ...].',
-  'Buttons may include "events": [{ "on": "click", "action": "view_role" | "dismiss" }].',
-  "Compose one small card answering the request. Output only JSON.",
-].join("\n");
+// The Strata catalog is the source of truth for the agent. The model composes
+// from the allow-list and the SDK (A2uiGenerator + parseResponse) rejects
+// anything outside it, so the gate now lives server-side and is spec-complete.
+const CATALOG_PATH = fileURLToPath(new URL("./catalog.json", import.meta.url));
+const componentCatalog = CatalogConfig.fromPath(CATALOG_PATH);
+const generator = new A2uiGenerator([componentCatalog]);
 
 async function readBody(req) {
   const chunks = [];
@@ -47,23 +35,18 @@ async function readBody(req) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function callDeepSeek(apiKey, intent, errors = []) {
-  const userMessages = errors.length
-    ? [
-        { role: "user", content: intent },
-        {
-          role: "user",
-          content: `Your previous output was rejected by the validation gate for these reasons:\n${errors.join("\n")}\n\nRegenerate a valid output.`,
-        },
-      ]
-    : [{ role: "user", content: intent }];
+async function callDeepSeek(apiKey, systemPrompt, userMessage) {
   const res = await fetch("https://api.deepseek.com/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: "deepseek-chat",
-      messages: [{ role: "system", content: CATALOG_PROMPT }, ...userMessages],
-      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userMessage },
+      ],
+      // Direct JSON wraps the payload in <a2ui-json> tags, so we must NOT force
+      // json_object here — parseResponse reads the tagged block(s).
       temperature: 0.2,
     }),
   });
@@ -112,11 +95,23 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     try {
-      const { intent, errors } = JSON.parse(await readBody(req));
-      const content = await callDeepSeek(apiKey, intent, errors ?? []);
-      const { events } = JSON.parse(content);
+      const body = JSON.parse(await readBody(req));
+      const intent = String(body.intent ?? "");
+      const capabilities = readRendererCapabilities(body, "1.0");
+      if (!capabilities) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "a2uiRendererCapabilities missing from request" }));
+        return;
+      }
+      const processor = generator.createProcessor(capabilities);
+      const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components.\n\n${processor.promptSnippet}`;
+      const llmResponse = await callDeepSeek(apiKey, systemPrompt, intent);
+      const messages = [];
+      for (const part of processor.parseResponse(llmResponse)) {
+        if (part.type === "a2ui") messages.push(...part.a2ui);
+      }
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ events }));
+      res.end(JSON.stringify({ messages }));
     } catch (err) {
       res.writeHead(502, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: `LLM emit failed: ${err.message}` }));
