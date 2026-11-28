@@ -25,6 +25,7 @@ export default function App() {
   const [intents, setIntents] = useState<string[]>([]);
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [llmIntent, setLlmIntent] = useState("");
+  const [llmError, setLlmError] = useState<string | null>(null);
   const live = useA2UILive(handleEvent);
 
   const surface: A2UISurface | null = root ? { version: "0.1", root, nodes } : null;
@@ -107,6 +108,7 @@ export default function App() {
     reset();
     setIntents([]);
     setValidation(null);
+    setLlmError(null);
     setBusy(true);
     try {
       let events = await emitViaLlm(intent);
@@ -134,10 +136,7 @@ export default function App() {
         await streamThrough(emitMatchCard(SAMPLE_INTENT));
       }
     } catch (err) {
-      setValidation({
-        ok: false,
-        errors: [{ message: err instanceof Error ? err.message : "LLM emit failed" }],
-      });
+      setLlmError(err instanceof Error ? err.message : "LLM emit failed");
     } finally {
       setBusy(false);
     }
@@ -200,6 +199,7 @@ export default function App() {
               : `✗ validation gate rejected — ${validation.errors.map((e) => e.message).join(" · ")}`}
           </div>
         )}
+        {llmError && <div className="status">✗ LLM emit failed — {llmError}</div>}
       </header>
 
       <main className="grid">
