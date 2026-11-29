@@ -13,11 +13,9 @@ const VALID_CONDITIONS = new Set([
 ]);
 
 let mcpPromise: Promise<{ client: Client | null }> | null = null;
-function getMcp() {
+function getMcp(url: string) {
   if (!mcpPromise) {
     mcpPromise = (async () => {
-      const url = process.env.MCP_WEATHER_URL;
-      if (!url) return { client: null };
       const client = new Client({ name: "a2ui-weather", version: "0.1.0" });
       await client.connect(new StreamableHTTPClientTransport(new URL(url)));
       return { client };
@@ -83,9 +81,10 @@ export async function POST(request: Request) {
     if (!location) {
       return Response.json({ error: "location required" }, { status: 400, headers: CORS_HEADERS });
     }
-    const { client } = await getMcp();
+    const mcpUrl = process.env.MCP_WEATHER_URL ?? new URL("/mcp", request.url).toString();
+    const { client } = await getMcp(mcpUrl);
     if (!client) {
-      return Response.json({ error: "weather tool unavailable (MCP_WEATHER_URL not set)" }, { status: 503, headers: CORS_HEADERS });
+      return Response.json({ error: "weather tool unavailable (MCP server unreachable)" }, { status: 503, headers: CORS_HEADERS });
     }
     const result = await client.callTool({ name: "get_weather", arguments: { location } });
     const text = (result.content ?? [])

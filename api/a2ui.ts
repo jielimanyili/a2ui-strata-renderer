@@ -18,11 +18,9 @@ const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
 
 // Lazy, cached MCP client (connects to the /mcp endpoint on first use).
 let mcpPromise: Promise<{ client: Client | null; tools: unknown[] }> | null = null;
-function getMcp() {
+function getMcp(url: string) {
   if (!mcpPromise) {
     mcpPromise = (async () => {
-      const url = process.env.MCP_WEATHER_URL;
-      if (!url) return { client: null, tools: [] };
       const client = new Client({ name: "a2ui-agent", version: "0.1.0" });
       await client.connect(new StreamableHTTPClientTransport(new URL(url)));
       const tools = (await client.listTools()).tools;
@@ -64,7 +62,10 @@ export async function POST(request: Request) {
     }
     const processor = generator.createProcessor(capabilities);
     const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components. When the user asks for real-time or external data (e.g. weather), call get_weather(location) first, then compose a rich WeatherCard from the tool's facts: condition from the tool's condition field, location as City, State, temperature rounded (e.g. 72°), hilo as H:hi° L:lo°, and a child Column of two Rows of two Metric tiles each (Feels like, Humidity, Wind, Precipitation) with the tool's real values. Never invent values.\n\n${processor.promptSnippet}`;
-    const llmResponse = await runAgent(apiKey, systemPrompt, intent);
+    // Self-derive the MCP URL from the request host (same deployment), with an
+    // optional explicit override for a remote/hosted MCP server.
+    const mcpUrl = process.env.MCP_WEATHER_URL ?? new URL("/mcp", request.url).toString();
+    const llmResponse = await runAgent(apiKey, systemPrompt, intent, mcpUrl);
     const messages: unknown[] = [];
     for (const part of processor.parseResponse(llmResponse)) {
       if (part.type === "a2ui") messages.push(...part.a2ui);
@@ -101,12 +102,12 @@ function toDeepSeekTools(mcpTools: any[]) {
   }));
 }
 
-async function runAgent(apiKey: string, systemPrompt: string, userMessage: string): Promise<string> {
+async function runAgent(apiKey: string, systemPrompt: string, userMessage: string, mcpUrl: string): Promise<string> {
   const messages: any[] = [
     { role: "system", content: systemPrompt },
     { role: "user", content: userMessage },
   ];
-  const { client, tools } = await getMcp();
+  const { client, tools } = await getMcp(mcpUrl);
   const deepseekTools = toDeepSeekTools(tools);
 
   for (let step = 0; step < 6; step++) {
