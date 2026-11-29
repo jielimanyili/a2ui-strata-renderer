@@ -37,7 +37,7 @@ function buildServer() {
       try {
         const loc = await geocode(location);
         if (!loc) {
-          return { content: [{ type: "text", text: `No location found for "${location}".` }] };
+          return { isError: true, content: [{ type: "text", text: `No location found for "${location}".` }] };
         }
         const url =
           `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
@@ -45,7 +45,7 @@ function buildServer() {
           `&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=1`;
         const res = await fetch(url);
         if (!res.ok) {
-          return { content: [{ type: "text", text: `Weather lookup failed: ${res.status}` }] };
+          return { isError: true, content: [{ type: "text", text: `Weather lookup failed: ${res.status}` }] };
         }
         const d = (await res.json()) as {
           current: Record<string, number>;
@@ -69,6 +69,7 @@ function buildServer() {
         return { content: [{ type: "text", text: JSON.stringify(summary) }] };
       } catch (err) {
         return {
+          isError: true,
           content: [{ type: "text", text: `Weather tool error: ${err instanceof Error ? err.message : "unknown"}` }],
         };
       }

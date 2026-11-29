@@ -172,7 +172,19 @@ const server = http.createServer(async (req, res) => {
         .filter((b) => b.type === "text")
         .map((b) => b.text)
         .join("");
-      const weather = JSON.parse(text);
+      if (result.isError) {
+        res.writeHead(502, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: text || "Weather service error" }));
+        return;
+      }
+      let weather;
+      try {
+        weather = JSON.parse(text);
+      } catch {
+        res.writeHead(502, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: `Weather service error: ${text}` }));
+        return;
+      }
       const messages = composeWeatherMessages(weather);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ messages, weather }));

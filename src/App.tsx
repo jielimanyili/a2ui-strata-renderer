@@ -64,8 +64,13 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ location: q }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Weather lookup failed");
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        // non-JSON error response (e.g. an edge 502 page)
+      }
+      if (!res.ok) throw new Error(data?.error ?? `Weather lookup failed (HTTP ${res.status})`);
       clearSurfaces();
       setLog([]);
       processor.processMessages(data.messages ?? []);
@@ -89,8 +94,13 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intent: text, a2uiRendererCapabilities: capabilities }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "LLM emit failed");
+      let data: any = null;
+      try {
+        data = await res.json();
+      } catch {
+        // non-JSON error response
+      }
+      if (!res.ok) throw new Error(data?.error ?? `LLM emit failed (HTTP ${res.status})`);
       const msgs = data.messages ?? [];
       clearSurfaces();
       setLog([]);

@@ -91,7 +91,15 @@ export async function POST(request: Request) {
       .filter((b: any) => b.type === "text")
       .map((b: any) => b.text)
       .join("");
-    const weather = JSON.parse(text);
+    if (result.isError) {
+      return Response.json({ error: text || "Weather service error" }, { status: 502, headers: CORS_HEADERS });
+    }
+    let weather: any;
+    try {
+      weather = JSON.parse(text);
+    } catch {
+      return Response.json({ error: `Weather service error: ${text}` }, { status: 502, headers: CORS_HEADERS });
+    }
     const messages = composeWeatherMessages(weather);
     return Response.json({ messages, weather }, { headers: CORS_HEADERS });
   } catch (err) {
