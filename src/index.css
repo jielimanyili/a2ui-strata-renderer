@@ -757,28 +757,29 @@ a2ui-react-metric {
 /* ---- Info chip (toggles the A2UI payload drawer) ---- */
 .info-chip {
   position: fixed;
-  top: 20px;
-  right: 20px;
+  bottom: 24px;
+  right: 24px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 14px;
-  border: 1px solid var(--strata-color-border);
+  gap: 9px;
+  padding: 12px 20px;
+  border: none;
   border-radius: 999px;
-  background: var(--strata-color-background);
-  color: var(--strata-color-foreground);
+  background: #0f172a;
+  color: #ffffff;
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: var(--strata-font-weight-medium);
+  font-size: 14px;
+  font-weight: var(--strata-font-weight-semibold);
   cursor: pointer;
-  box-shadow: var(--strata-shadow-sm);
+  box-shadow: var(--strata-shadow-md);
   z-index: 20;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
 
 .info-chip:hover {
-  border-color: var(--strata-color-accent);
-  box-shadow: var(--strata-shadow-md);
+  background: #1e293b;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgb(15 23 42 / 0.3);
 }
 
 /* ---- A2UI payload drawer ---- */
