@@ -129,6 +129,7 @@ const WeatherCardApi = {
       location: CommonSchemas.DynamicString,
       temperature: CommonSchemas.DynamicString,
       hilo: CommonSchemas.DynamicString,
+      image: CommonSchemas.DynamicString.optional(),
       child: CommonSchemas.Child.describe("The ID of a container (Column/Row) holding Metric tiles."),
       action: CommonSchemas.Action.optional(),
     })
@@ -235,23 +236,31 @@ const A2uiButton = createComponentImplementation(ButtonApi, ({ props, buildChild
 
 const A2uiWeatherCard = createComponentImplementation(WeatherCardApi, ({ props, buildChild }) => (
   <div className={`strata-weather ${conditionClass(props.condition)}`}>
-    <div className="strata-weather-hero">
-      <div className="strata-weather-location">{props.location}</div>
-      <div className="strata-weather-temp">{props.temperature}</div>
-      <div className="strata-weather-cond">
-        {conditionGlyph(props.condition)}
-        <span>{titleCase(props.condition)}</span>
-      </div>
-      <div className="strata-weather-hilo">{props.hilo}</div>
-    </div>
-    <div className="strata-weather-divider" />
-    {buildChild(props.child)}
-    {props.action ? (
-      <button type="button" className="strata-weather-change" onClick={() => props.action?.()}>
-        {pinGlyph()}
-        <span>Change location</span>
-      </button>
+    {props.image ? (
+      <>
+        <div className="strata-weather-image" style={{ backgroundImage: `url(${props.image})` }} aria-hidden="true" />
+        <div className="strata-weather-scrim" aria-hidden="true" />
+      </>
     ) : null}
+    <div className="strata-weather-body">
+      <div className="strata-weather-hero">
+        <div className="strata-weather-location">{props.location}</div>
+        <div className="strata-weather-temp">{props.temperature}</div>
+        <div className="strata-weather-cond">
+          {conditionGlyph(props.condition)}
+          <span>{titleCase(props.condition)}</span>
+        </div>
+        <div className="strata-weather-hilo">{props.hilo}</div>
+      </div>
+      <div className="strata-weather-divider" />
+      {buildChild(props.child)}
+      {props.action ? (
+        <button type="button" className="strata-weather-change" onClick={() => props.action?.()}>
+          {pinGlyph()}
+          <span>Change location</span>
+        </button>
+      ) : null}
+    </div>
   </div>
 ));
 

@@ -135,10 +135,11 @@ function composeWeatherMessages(weather) {
     humidity: `${round(weather.humidityPct)}%`,
     wind: `${round(weather.windMph)} mph`,
     precipitation: `${Number(weather.precipitationIn).toFixed(1)} in`,
+    ...(weather.landmarkImage ? { image: weather.landmarkImage } : {}),
   };
 
   const components = [
-    { id: "root", component: "WeatherCard", condition, location: { "@path": "/location" }, temperature: { "@path": "/temperature" }, hilo: { "@path": "/hilo" }, child: "grid", action: { event: { name: "change_location" } } },
+    { id: "root", component: "WeatherCard", condition, location: { "@path": "/location" }, temperature: { "@path": "/temperature" }, hilo: { "@path": "/hilo" }, child: "grid", action: { event: { name: "change_location" } }, ...(weather.landmarkImage ? { image: { "@path": "/image" } } : {}) },
     { id: "grid", component: "Column", children: ["row1", "row2"] },
     { id: "row1", component: "Row", children: ["feelsLike", "humidity"] },
     { id: "feelsLike", component: "Metric", icon: "feelsLike", label: "Feels like", value: { "@path": "/feelsLike" } },

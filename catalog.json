@@ -97,6 +97,7 @@
         "location": { "$ref": "common_types.json#/$defs/DynamicString" },
         "temperature": { "$ref": "common_types.json#/$defs/DynamicString" },
         "hilo": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "image": { "$ref": "common_types.json#/$defs/DynamicString" },
         "child": { "$ref": "common_types.json#/$defs/Child", "description": "The ID of a container (Column/Row) holding Metric tiles." },
         "action": { "$ref": "common_types.json#/$defs/Action" }
       },

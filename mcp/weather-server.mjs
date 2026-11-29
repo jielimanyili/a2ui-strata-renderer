@@ -28,6 +28,24 @@ async function fetchOk(url, attempts = 3) {
   return res;
 }
 
+// Best-effort landmark image for the location, from Wikipedia's lead image
+// (keyless; non-fatal — returns null if unavailable).
+async function wikipediaImage(name, admin1) {
+  const candidates = admin1 ? [`${name}, ${admin1}`, name] : [name];
+  for (const title of candidates) {
+    const api =
+      `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}` +
+      `&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&redirects=1`;
+    const res = await fetch(api, { headers: { "User-Agent": "a2ui-strata-renderer/0.1 (portfolio demo)" } });
+    if (!res.ok) continue;
+    const data = await res.json();
+    const pages = data?.query?.pages ?? {};
+    const first = Object.values(pages)[0];
+    if (first?.thumbnail?.source) return first.thumbnail.source;
+  }
+  return null;
+}
+
 async function geocode(zip) {
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(zip)}&count=1&language=en&format=json`;
   const res = await fetch(url);
@@ -63,8 +81,15 @@ function buildServer() {
         }
         const d = await res.json();
         const c = d.current;
+        let landmarkImage = null;
+        try {
+          landmarkImage = await wikipediaImage(loc.name, loc.admin1 ?? "");
+        } catch {
+          landmarkImage = null;
+        }
         const summary = {
           query: location,
+          landmarkImage,
           location: `${location} (${loc.name}, ${loc.admin1})`,
           name: loc.name,
           admin1: loc.admin1 ?? "",

@@ -7,7 +7,7 @@
 :root {
   font-family: var(--strata-font-sans);
   color: var(--strata-color-foreground);
-  background: var(--strata-color-gray-50);
+  background: #0f172a;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -20,8 +20,8 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(1200px 500px at 50% -200px, var(--strata-color-primary-50), transparent 70%),
-    linear-gradient(180deg, #ffffff 0%, var(--strata-color-gray-50) 100%);
+    radial-gradient(1200px 600px at 50% -200px, rgb(59 130 246 / 0.16), transparent 70%),
+    linear-gradient(180deg, #0b1220 0%, #0f172a 55%, #1e293b 100%);
 }
 
 .app {
@@ -514,6 +514,30 @@ a2ui-react-metric {
   inset: 0;
   background: radial-gradient(120% 60% at 50% -10%, rgb(255 255 255 / 0.22), transparent 60%);
   pointer-events: none;
+}
+
+/* Landmark image layer + scrim (optional; falls back to the condition gradient). */
+.strata-weather-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+.strata-weather-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(15 23 42 / 0.55) 0%,
+    rgb(15 23 42 / 0.2) 40%,
+    rgb(15 23 42 / 0.65) 100%
+  );
+}
+
+.strata-weather-body {
+  position: relative;
+  z-index: 1;
 }
 
 .strata-weather--clear { background: linear-gradient(165deg, #2e7dbf 0%, #4a9ad6 45%, #7cb8e8 100%); }
