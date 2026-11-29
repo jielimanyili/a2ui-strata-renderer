@@ -1,17 +1,39 @@
 // Vercel Function (production) — the server-side A2UI v1.0 agent.
-// Mirrors server.mjs. Uses @a2ui/agent + DeepSeek. Reads DEEPSEEK_API_KEY from
-// a Secret environment variable (server-side only; never reaches the client).
+// Uses @a2ui/agent + DeepSeek, with an MCP tool-use loop so the model can fetch
+// real data (weather) from the /mcp endpoint before composing the UI.
+// Reads DEEPSEEK_API_KEY (and optional MCP_WEATHER_URL) from environment.
 //
 // The catalog is imported as JSON (not read from disk) because a Vercel
 // Function has no stable filesystem path for it.
 
 import { A2uiGenerator, Catalog, CatalogConfig, readRendererCapabilities } from "@a2ui/agent";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import catalogDoc from "../catalog.json" with { type: "json" };
 
 const componentCatalog = new CatalogConfig(Catalog.fromJson(catalogDoc));
 const generator = new A2uiGenerator([componentCatalog]);
 
 const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
+
+// Lazy, cached MCP client (connects to the /mcp endpoint on first use).
+let mcpPromise: Promise<{ client: Client | null; tools: unknown[] }> | null = null;
+function getMcp() {
+  if (!mcpPromise) {
+    mcpPromise = (async () => {
+      const url = process.env.MCP_WEATHER_URL;
+      if (!url) return { client: null, tools: [] };
+      const client = new Client({ name: "a2ui-agent", version: "0.1.0" });
+      await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+      const tools = (await client.listTools()).tools;
+      return { client, tools };
+    })().catch((err) => {
+      console.error("MCP connect failed:", err);
+      return { client: null, tools: [] };
+    });
+  }
+  return mcpPromise;
+}
 
 // Answer the browser's CORS preflight (OPTIONS) so the POST can proceed.
 export async function OPTIONS() {
@@ -41,8 +63,8 @@ export async function POST(request: Request) {
       );
     }
     const processor = generator.createProcessor(capabilities);
-    const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components.\n\n${processor.promptSnippet}`;
-    const llmResponse = await callDeepSeek(apiKey, systemPrompt, intent);
+    const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components. When the user asks for real-time or external data (e.g. weather), call the available tool first, then compose the UI from the facts the tool returns — never invent values.\n\n${processor.promptSnippet}`;
+    const llmResponse = await runAgent(apiKey, systemPrompt, intent);
     const messages: unknown[] = [];
     for (const part of processor.parseResponse(llmResponse)) {
       if (part.type === "a2ui") messages.push(...part.a2ui);
@@ -56,21 +78,56 @@ export async function POST(request: Request) {
   }
 }
 
-async function callDeepSeek(apiKey: string, systemPrompt: string, userMessage: string) {
+async function callDeepSeek(apiKey: string, messages: unknown[], tools: unknown[] = []) {
   const res = await fetch("https://api.deepseek.com/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: "deepseek-chat",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userMessage },
-      ],
+      messages,
+      ...(tools.length ? { tools } : {}),
       // Direct JSON wraps the payload in <a2ui-json> tags, so no json_object mode.
       temperature: 0.2,
     }),
   });
   if (!res.ok) throw new Error(`DeepSeek ${res.status}: ${await res.text()}`);
-  const data = await res.json();
-  return data.choices?.[0]?.message?.content ?? "";
+  return res.json();
+}
+
+function toDeepSeekTools(mcpTools: any[]) {
+  return mcpTools.map((t) => ({
+    type: "function",
+    function: { name: t.name, description: t.description ?? "", parameters: t.inputSchema ?? {} },
+  }));
+}
+
+async function runAgent(apiKey: string, systemPrompt: string, userMessage: string): Promise<string> {
+  const messages: any[] = [
+    { role: "system", content: systemPrompt },
+    { role: "user", content: userMessage },
+  ];
+  const { client, tools } = await getMcp();
+  const deepseekTools = toDeepSeekTools(tools);
+
+  for (let step = 0; step < 6; step++) {
+    const data = await callDeepSeek(apiKey, messages, deepseekTools);
+    const msg = data.choices?.[0]?.message;
+    if (!msg) throw new Error("empty DeepSeek response");
+
+    if (msg.tool_calls?.length && client) {
+      messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
+      for (const call of msg.tool_calls) {
+        const args = JSON.parse(call.function.arguments || "{}");
+        const result = await client.callTool({ name: call.function.name, arguments: args });
+        const text = (result.content ?? [])
+          .filter((b: any) => b.type === "text")
+          .map((b: any) => b.text)
+          .join("\n");
+        messages.push({ role: "tool", tool_call_id: call.id, content: text });
+      }
+      continue;
+    }
+    return msg.content ?? "";
+  }
+  throw new Error("tool loop exceeded max iterations");
 }
