@@ -16,6 +16,18 @@ const WMO = {
   95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm",
 };
 
+// Retry transient 5xx/429 from open-meteo (the free API occasionally 503s).
+async function fetchOk(url, attempts = 3) {
+  let res;
+  for (let i = 0; i < attempts; i++) {
+    res = await fetch(url);
+    if (res.ok) return res;
+    if (res.status < 500 && res.status !== 429) return res; // non-retryable
+    await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+  }
+  return res;
+}
+
 async function geocode(zip) {
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(zip)}&count=1&language=en&format=json`;
   const res = await fetch(url);
@@ -45,7 +57,7 @@ function buildServer() {
           `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
           `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation` +
           `&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=1`;
-        const res = await fetch(url);
+        const res = await fetchOk(url);
         if (!res.ok) {
           return { isError: true, content: [{ type: "text", text: `Weather lookup failed: ${res.status}` }] };
         }
