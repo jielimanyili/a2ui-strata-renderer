@@ -236,8 +236,8 @@ export default function App() {
 
       <footer className="footer">
         <p className="disclaimer">
-          The agent composes UI from the Strata catalog only — it has no live data access, so
-          rendered values are illustrative, not real.
+          The agent composes UI from the Strata catalog. Live data (weather) comes from an MCP
+          tool; anything else is illustrative.
         </p>
         <p>
           Built on{" "}
