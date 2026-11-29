@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jielimanyili.github.io/a2ui-strata-renderer/catalog.json",
+  "protocolVersion": "1.0",
+  "title": "Strata Catalog",
+  "description": "The Strata design-system components as an A2UI v1.0 catalog.",
+  "catalogId": "https://jielimanyili.github.io/a2ui-strata-renderer/catalog.json",
+  "instructions": "Compose UI only from these Strata components. Use Row and Column for layout; nest Rows inside Columns for grids. Leaf text travels in the `text` prop. Button variant is one of primary | secondary | ghost. Badge variant is one of primary | default | outline | destructive. Buttons must carry an action.event with a semantic name. For weather requests, first call the get_weather tool for real data, then compose a WeatherCard: set condition to the tool's condition value (one of Clear | Mostly clear | Partly cloudy | Overcast | Fog | Drizzle | Rain | Snow | Rain showers | Thunderstorm), location to \"City, State\", temperature to the rounded temperature, hilo to \"H:hi° L:lo°\", and give it a child Column of two Rows, each holding two Metric tiles (Feels like, Humidity, Wind, Precipitation) with the tool's returned values. Metric icon is one of feelsLike | humidity | wind | precipitation. Never fabricate factual values: use only what get_weather returns. Prefer semantic, accessible composition.",
+  "components": {
+    "Card": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Card" },
+        "child": {
+          "$ref": "common_types.json#/$defs/Child",
+          "description": "The ID of the single child rendered inside the card. Wrap multiple elements in a Column or Row and pass that container's ID."
+        }
+      },
+      "required": ["component", "child"]
+    },
+    "Column": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Column" },
+        "children": { "$ref": "common_types.json#/$defs/ChildList" },
+        "justify": { "type": "string", "enum": ["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly", "stretch"], "default": "start" },
+        "align": { "type": "string", "enum": ["start", "center", "end", "stretch"], "default": "stretch" }
+      },
+      "required": ["component", "children"]
+    },
+    "Row": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Row" },
+        "children": { "$ref": "common_types.json#/$defs/ChildList" },
+        "justify": { "type": "string", "enum": ["start", "center", "end", "spaceBetween", "spaceAround", "spaceEvenly", "stretch"], "default": "start" },
+        "align": { "type": "string", "enum": ["start", "center", "end", "stretch"], "default": "stretch" }
+      },
+      "required": ["component", "children"]
+    },
+    "Text": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Text" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "text"]
+    },
+    "Heading": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Heading" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "text"]
+    },
+    "CardTitle": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "CardTitle" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "text"]
+    },
+    "CardDescription": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "CardDescription" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "text"]
+    },
+    "Button": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Button" },
+        "child": { "$ref": "common_types.json#/$defs/Child", "description": "The ID of the child component. Use a Text component for a labeled button." },
+        "variant": { "type": "string", "enum": ["primary", "secondary", "ghost"], "default": "primary" },
+        "action": { "$ref": "common_types.json#/$defs/Action" }
+      },
+      "required": ["component", "child", "action"]
+    },
+    "Badge": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Badge" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "variant": { "type": "string", "enum": ["primary", "default", "outline", "destructive"], "default": "default" }
+      },
+      "required": ["component", "text"]
+    },
+    "WeatherCard": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "WeatherCard" },
+        "condition": { "type": "string", "enum": ["Clear", "Mostly clear", "Partly cloudy", "Overcast", "Fog", "Drizzle", "Rain", "Snow", "Rain showers", "Thunderstorm"] },
+        "location": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "temperature": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "hilo": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "child": { "$ref": "common_types.json#/$defs/Child", "description": "The ID of a container (Column/Row) holding Metric tiles." },
+        "action": { "$ref": "common_types.json#/$defs/Action" }
+      },
+      "required": ["component", "condition", "location", "temperature", "hilo", "child"]
+    },
+    "Metric": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Metric" },
+        "icon": { "type": "string", "enum": ["feelsLike", "humidity", "wind", "precipitation"] },
+        "label": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "value": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "icon", "label", "value"]
+    }
+  },
+  "functions": {},
+  "$defs": {
+    "anyComponent": {
+      "oneOf": [
+        { "$ref": "#/components/Text" },
+        { "$ref": "#/components/Heading" },
+        { "$ref": "#/components/CardTitle" },
+        { "$ref": "#/components/CardDescription" },
+        { "$ref": "#/components/Badge" },
+        { "$ref": "#/components/Row" },
+        { "$ref": "#/components/Column" },
+        { "$ref": "#/components/Card" },
+        { "$ref": "#/components/Button" },
+        { "$ref": "#/components/WeatherCard" },
+        { "$ref": "#/components/Metric" }
+      ],
+      "discriminator": { "propertyName": "component" }
+    },
+    "anyFunction": { "not": {} }
+  }
+}
