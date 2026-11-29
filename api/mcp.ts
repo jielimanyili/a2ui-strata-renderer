@@ -30,14 +30,14 @@ function buildServer() {
     "get_weather",
     {
       description:
-        "Get the current weather and today's high/low for a US ZIP code. Returns real data from a live weather API (no fabrication).",
-      inputSchema: { zip: z.string().describe("US ZIP code, e.g. 45459") },
+        "Get the current weather and today's high/low for a US location (ZIP code or 'City, State'). Returns real data from a live weather API (no fabrication).",
+      inputSchema: { location: z.string().describe("US ZIP code (e.g. 45458) or 'City, ST' (e.g. 'Dayton, OH').") },
     },
-    async ({ zip }) => {
+    async ({ location }) => {
       try {
-        const loc = await geocode(zip);
+        const loc = await geocode(location);
         if (!loc) {
-          return { content: [{ type: "text", text: `No location found for ZIP ${zip}.` }] };
+          return { content: [{ type: "text", text: `No location found for "${location}".` }] };
         }
         const url =
           `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
@@ -53,7 +53,10 @@ function buildServer() {
         };
         const c = d.current;
         const summary = {
-          location: `${zip} (${loc.name}, ${loc.admin1})`,
+          query: location,
+          location: `${location} (${loc.name}, ${loc.admin1})`,
+          name: loc.name,
+          admin1: loc.admin1 ?? "",
           condition: WMO[c.weather_code] ?? `code ${c.weather_code}`,
           temperatureF: c.temperature_2m,
           feelsLikeF: c.apparent_temperature,

@@ -77,6 +77,9 @@ tool (open-meteo), and `server.mjs` is an MCP client with a tool-use loop around
 foundation — a new tool is another `server.tool()` or pointing the client at another MCP server.
 
 - **Local (done):** `stdio` transport — the client launches the server as a subprocess.
-- **Live/Vercel (pending):** `Streamable HTTP` transport (serverless can't spawn a stdio
-  subprocess), so the weather server must be reachable over HTTP.
+- **Live/Vercel (done):** `Streamable HTTP` transport — `api/mcp.ts` serves the weather MCP
+  server over HTTP (stateless; named `GET`/`POST`/`DELETE` exports for the Vercel Node runtime),
+  and both `server.mjs` and `api/a2ui.ts` connect to it via `StreamableHTTPClientTransport`
+  (`MCP_WEATHER_URL`). The tool-use loop then runs inside the serverless function, so the model
+  fetches real weather before composing the UI.
 

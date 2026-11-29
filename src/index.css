@@ -402,7 +402,9 @@ a2ui-react-heading,
 a2ui-react-cardtitle,
 a2ui-react-carddescription,
 a2ui-react-badge,
-a2ui-react-button {
+a2ui-react-button,
+a2ui-react-weathercard,
+a2ui-react-metric {
   display: block;
 }
 
@@ -455,5 +457,150 @@ a2ui-react-button {
     min-height: 320px;
     padding: var(--strata-space-4);
   }
+}
+
+/* ---- Mode switch (Weather / Free-form) --------------------------------- */
+
+.mode-switch {
+  display: flex;
+  justify-content: center;
+  gap: var(--strata-space-1);
+  margin: 0 auto 24px;
+  padding: 3px;
+  width: fit-content;
+  background: var(--strata-color-gray-100);
+  border-radius: var(--strata-radius-full);
+}
+
+.mode-switch .mode {
+  border: none;
+  background: transparent;
+  padding: 7px 16px;
+  border-radius: var(--strata-radius-full);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: var(--strata-font-weight-medium);
+  color: var(--strata-color-gray-700);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.mode-switch .mode.active {
+  background: var(--strata-color-background);
+  color: var(--strata-color-foreground);
+  box-shadow: var(--strata-shadow-sm);
+}
+
+/* ---- Weather card (A2UI catalog components) ---------------------------- */
+
+.strata-weather {
+  position: relative;
+  width: min(400px, 100%);
+  border-radius: 28px;
+  padding: 32px 22px 22px;
+  color: #ffffff;
+  overflow: hidden;
+  box-shadow:
+    0 24px 48px -12px rgb(15 23 42 / 0.45),
+    0 8px 24px rgb(15 23 42 / 0.25);
+}
+
+.strata-weather::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 60% at 50% -10%, rgb(255 255 255 / 0.22), transparent 60%);
+  pointer-events: none;
+}
+
+.strata-weather--clear { background: linear-gradient(165deg, #2e7dbf 0%, #4a9ad6 45%, #7cb8e8 100%); }
+.strata-weather--mostly-clear { background: linear-gradient(165deg, #3a86c8 0%, #67a6d8 50%, #9cc3e4 100%); }
+.strata-weather--partly-cloudy { background: linear-gradient(165deg, #457fae 0%, #7ba3c4 55%, #a8c0d3 100%); }
+.strata-weather--overcast { background: linear-gradient(165deg, #5b6b7c 0%, #8494a5 100%); }
+.strata-weather--fog { background: linear-gradient(165deg, #7d8b99 0%, #a8b4bf 100%); }
+.strata-weather--drizzle,
+.strata-weather--rain,
+.strata-weather--rain-showers { background: linear-gradient(165deg, #3a4a5c 0%, #64788c 100%); }
+.strata-weather--snow { background: linear-gradient(165deg, #6b88a6 0%, #a4bad0 100%); }
+.strata-weather--thunderstorm { background: linear-gradient(165deg, #2b3442 0%, #4b5a6e 100%); }
+
+.strata-weather-hero {
+  position: relative;
+  text-align: center;
+}
+
+.strata-weather-location {
+  font-size: 15px;
+  font-weight: var(--strata-font-weight-medium);
+  letter-spacing: 0.01em;
+  color: rgb(255 255 255 / 0.92);
+}
+
+.strata-weather-temp {
+  margin-top: 4px;
+  font-size: 96px;
+  line-height: 1;
+  font-weight: 200;
+  letter-spacing: -0.04em;
+  text-shadow: 0 2px 14px rgb(15 23 42 / 0.28);
+}
+
+.strata-weather-cond {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: rgb(255 255 255 / 0.95);
+}
+
+.strata-weather-cond span {
+  font-size: 17px;
+  font-weight: var(--strata-font-weight-medium);
+}
+
+.strata-weather-hilo {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: var(--strata-font-weight-medium);
+  color: rgb(255 255 255 / 0.85);
+}
+
+.strata-weather-divider {
+  position: relative;
+  height: 1px;
+  margin: 20px 0;
+  background: rgb(255 255 255 / 0.28);
+}
+
+.strata-metric {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.strata-metric-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.strata-metric-label {
+  font-size: 12px;
+  font-weight: var(--strata-font-weight-medium);
+  letter-spacing: 0.01em;
+}
+
+.strata-metric-value {
+  margin-top: 6px;
+  font-size: 20px;
+  font-weight: var(--strata-font-weight-semibold);
+  line-height: 1.1;
+  color: #ffffff;
 }
 

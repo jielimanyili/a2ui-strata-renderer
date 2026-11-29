@@ -5,7 +5,7 @@
   "title": "Strata Catalog",
   "description": "The Strata design-system components as an A2UI v1.0 catalog.",
   "catalogId": "https://jielimanyili.github.io/a2ui-strata-renderer/catalog.json",
-  "instructions": "Compose UI only from these Strata components. Use Row and Column for layout; nest Rows inside Columns for grids. Leaf text travels in the `text` prop. Button variant is one of primary | secondary | ghost. Badge variant is one of primary | default | outline | destructive. Buttons must carry an action.event with a semantic name. Prefer semantic, accessible composition. You have no live data or web access: never fabricate factual values such as weather, prices, stock, schedules, scores, or dates. When the user asks for real-time or external data you cannot verify, say so in the UI rather than inventing numbers, and mark any placeholder values as illustrative.",
+  "instructions": "Compose UI only from these Strata components. Use Row and Column for layout; nest Rows inside Columns for grids. Leaf text travels in the `text` prop. Button variant is one of primary | secondary | ghost. Badge variant is one of primary | default | outline | destructive. Buttons must carry an action.event with a semantic name. For weather requests, first call the get_weather tool for real data, then compose a WeatherCard: set condition to the tool's condition value (one of Clear | Mostly clear | Partly cloudy | Overcast | Fog | Drizzle | Rain | Snow | Rain showers | Thunderstorm), location to \"City, State\", temperature to the rounded temperature, hilo to \"H:hi° L:lo°\", and give it a child Column of two Rows, each holding two Metric tiles (Feels like, Humidity, Wind, Precipitation) with the tool's returned values. Metric icon is one of feelsLike | humidity | wind | precipitation. Never fabricate factual values: use only what get_weather returns. Prefer semantic, accessible composition.",
   "components": {
     "Card": {
       "type": "object",
@@ -88,6 +88,28 @@
         "variant": { "type": "string", "enum": ["primary", "default", "outline", "destructive"], "default": "default" }
       },
       "required": ["component", "text"]
+    },
+    "WeatherCard": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "WeatherCard" },
+        "condition": { "type": "string", "enum": ["Clear", "Mostly clear", "Partly cloudy", "Overcast", "Fog", "Drizzle", "Rain", "Snow", "Rain showers", "Thunderstorm"] },
+        "location": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "temperature": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "hilo": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "child": { "$ref": "common_types.json#/$defs/Child", "description": "The ID of a container (Column/Row) holding Metric tiles." }
+      },
+      "required": ["component", "condition", "location", "temperature", "hilo", "child"]
+    },
+    "Metric": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Metric" },
+        "icon": { "type": "string", "enum": ["feelsLike", "humidity", "wind", "precipitation"] },
+        "label": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "value": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "icon", "label", "value"]
     }
   },
   "functions": {},
@@ -102,7 +124,9 @@
         { "$ref": "#/components/Row" },
         { "$ref": "#/components/Column" },
         { "$ref": "#/components/Card" },
-        { "$ref": "#/components/Button" }
+        { "$ref": "#/components/Button" },
+        { "$ref": "#/components/WeatherCard" },
+        { "$ref": "#/components/Metric" }
       ],
       "discriminator": { "propertyName": "component" }
     },

@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       );
     }
     const processor = generator.createProcessor(capabilities);
-    const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components. When the user asks for real-time or external data (e.g. weather), call the available tool first, then compose the UI from the facts the tool returns — never invent values.\n\n${processor.promptSnippet}`;
+    const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components. When the user asks for real-time or external data (e.g. weather), call get_weather(location) first, then compose a rich WeatherCard from the tool's facts: condition from the tool's condition field, location as City, State, temperature rounded (e.g. 72°), hilo as H:hi° L:lo°, and a child Column of two Rows of two Metric tiles each (Feels like, Humidity, Wind, Precipitation) with the tool's real values. Never invent values.\n\n${processor.promptSnippet}`;
     const llmResponse = await runAgent(apiKey, systemPrompt, intent);
     const messages: unknown[] = [];
     for (const part of processor.parseResponse(llmResponse)) {

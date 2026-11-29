@@ -106,8 +106,82 @@ async function runAgent(apiKey, systemPrompt, userMessage) {
   throw new Error("tool loop exceeded max iterations");
 }
 
+// Deterministic weather composer — maps live MCP weather data to a rich
+// iPhone-Weather-style A2UI v1.0 card. Keyless (open-meteo), so the default
+// location always renders real data with a pixel-perfect layout.
+const CATALOG_ID = "https://jielimanyili.github.io/a2ui-strata-renderer/catalog.json";
+const VALID_CONDITIONS = new Set([
+  "Clear", "Mostly clear", "Partly cloudy", "Overcast", "Fog",
+  "Drizzle", "Rain", "Snow", "Rain showers", "Thunderstorm",
+]);
+
+function composeWeatherMessages(weather) {
+  const surfaceId = `weather-${Date.now()}`;
+  const round = (n) => Math.round(Number(n));
+  const temp = round(weather.temperatureF);
+  const feels = round(weather.feelsLikeF);
+  const hi = round(weather.highF);
+  const lo = round(weather.lowF);
+  const condition = VALID_CONDITIONS.has(weather.condition) ? weather.condition : "Partly cloudy";
+  const city = weather.name
+    ? `${weather.name}${weather.admin1 ? `, ${weather.admin1}` : ""}`
+    : String(weather.location ?? "Unknown location");
+
+  const dataModel = {
+    location: city,
+    temperature: `${temp}°`,
+    hilo: `H:${hi}° L:${lo}°`,
+    feelsLike: `${feels}°`,
+    humidity: `${round(weather.humidityPct)}%`,
+    wind: `${round(weather.windMph)} mph`,
+    precipitation: `${Number(weather.precipitationIn).toFixed(1)} in`,
+  };
+
+  const components = [
+    { id: "root", component: "WeatherCard", condition, location: { "@path": "/location" }, temperature: { "@path": "/temperature" }, hilo: { "@path": "/hilo" }, child: "grid" },
+    { id: "grid", component: "Column", children: ["row1", "row2"] },
+    { id: "row1", component: "Row", children: ["feelsLike", "humidity"] },
+    { id: "feelsLike", component: "Metric", icon: "feelsLike", label: "Feels like", value: { "@path": "/feelsLike" } },
+    { id: "humidity", component: "Metric", icon: "humidity", label: "Humidity", value: { "@path": "/humidity" } },
+    { id: "row2", component: "Row", children: ["wind", "precipitation"] },
+    { id: "wind", component: "Metric", icon: "wind", label: "Wind", value: { "@path": "/wind" } },
+    { id: "precipitation", component: "Metric", icon: "precipitation", label: "Precipitation", value: { "@path": "/precipitation" } },
+  ];
+
+  return [{ version: "1.0", createSurface: { surfaceId, catalogId: CATALOG_ID, components, dataModel } }];
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
+
+  // Weather — POST a location (ZIP or "City, ST"), return a deterministic
+  // spec-native A2UI v1.0 weather card composed from live MCP data (no LLM key).
+  if (url.pathname === "/api/weather" && req.method === "POST") {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    try {
+      const body = JSON.parse(await readBody(req));
+      const location = String(body.location ?? "").trim();
+      if (!location) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "location required" }));
+        return;
+      }
+      const result = await mcpClient.callTool({ name: "get_weather", arguments: { location } });
+      const text = (result.content ?? [])
+        .filter((b) => b.type === "text")
+        .map((b) => b.text)
+        .join("");
+      const weather = JSON.parse(text);
+      const messages = composeWeatherMessages(weather);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ messages, weather }));
+    } catch (err) {
+      res.writeHead(502, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: `Weather lookup failed: ${err.message}` }));
+    }
+    return;
+  }
 
   // LLM emit — POST a free-text intent, return validated A2UI v1.0 messages.
   if (url.pathname === "/api/a2ui" && req.method === "POST") {
@@ -129,7 +203,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const processor = generator.createProcessor(capabilities);
-      const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components. When the user asks for real-time or external data (e.g. weather), call the available tool first, then compose the UI from the facts the tool returns — never invent values.\n\n${processor.promptSnippet}`;
+      const systemPrompt = `You compose declarative UI (A2UI v1.0) from a user request, using only the Strata catalog components. When the user asks for real-time or external data (e.g. weather), call get_weather(location) first, then compose a rich WeatherCard from the tool's facts: condition from the tool's condition field, location as City, State, temperature rounded (e.g. 72°), hilo as H:hi° L:lo°, and a child Column of two Rows of two Metric tiles each (Feels like, Humidity, Wind, Precipitation) with the tool's real values. Never invent values.\n\n${processor.promptSnippet}`;
       const llmResponse = await runAgent(apiKey, systemPrompt, intent);
       const messages = [];
       for (const part of processor.parseResponse(llmResponse)) {
@@ -144,8 +218,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // CORS preflight for the LLM emit endpoint.
-  if (url.pathname === "/api/a2ui" && req.method === "OPTIONS") {
+  // CORS preflight for the API endpoints.
+  if (req.method === "OPTIONS" && (url.pathname === "/api/a2ui" || url.pathname === "/api/weather")) {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",

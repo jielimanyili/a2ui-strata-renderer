@@ -1,10 +1,16 @@
 # A2UI → Strata Renderer
 
-A minimal **agent-driven UI** demo of the full A2UI **v1.0** loop using the **official Google A2UI
-SDK**: an agent (a **DeepSeek** model driven by `@a2ui/agent`) composes a declarative A2UI payload
-("UI as data, not executable code") against a **Strata JSON-Schema catalog**, and a host renderer
-(`@a2ui/react` + `MessageProcessor`) validates and renders it onto the **Strata** React component
-catalog — the same catalog human-authored screens use.
+A **weather-first** agent-driven UI demo of the full A2UI **v1.0** loop using the **official Google
+A2UI SDK**: an agent fetches **live weather** from an **MCP tool** (open-meteo), then composes a
+declarative A2UI payload ("UI as data, not executable code") against the **Strata JSON-Schema
+catalog** — rendered into an iPhone-Weather-style card by `@a2ui/react` + `MessageProcessor`.
+
+- **Weather mode (primary):** type a ZIP code or "City, ST" (default **45458**) and a deterministic,
+  spec-native composer builds a rich card — condition-driven gradient, large temperature, condition
+  glyph, H/L, and a 2×2 metric grid (Feels like / Humidity / Wind / Precipitation) — from **real
+  MCP data**. No LLM key required.
+- **Free-form mode:** describe any interface and a **DeepSeek** model (`@a2ui/agent`) composes it
+  from the same catalog.
 
 Built to close the "agent-driven UI (A2UI / A2A)" gap — the idea that "interfaces are increasingly
 composed by AI agents in real time" rather than hand-built screen by screen.
@@ -18,30 +24,34 @@ The agent, the catalog and the renderer are all **spec-native** (no hand-rolled 
 
 ```mermaid
 flowchart TD
-    A[Free-text user intent] --> B["Agent (server.mjs / api/a2ui.ts)<br/>@a2ui/agent · CatalogConfig · A2uiGenerator"]
-    B <--> C[("DeepSeek API")]
-    B --> D["A2UI v1.0 messages<br/>createSurface / updateComponents / updateDataModel"]
-    D --> E{"@a2ui/agent parseResponse<br/>spec-native validation gate"}
+    A["Location (ZIP or City, ST)<br/>default 45458"] --> B["/api/weather<br/>deterministic composer"]
+    B --> C[("MCP get_weather<br/>open-meteo · keyless")]
+    C --> D["A2UI v1.0 messages<br/>createSurface · WeatherCard + Metric"]
+    D --> E{"MessageProcessor<br/>spec-native validation gate"}
     E -- reject --> X["A2uiError — invalid output blocked"]
     E -- ok --> F["Client (App.tsx)<br/>MessageProcessor + A2uiSurface"]
-    F <--> G[("Strata catalog<br/>catalog.json + strataCatalog.tsx")]
-    F --> H[Rendered Strata UI]
-    H -- "action.event" --> I["actionHandler (round-trip log)"]
+    F --> G["iPhone-style weather card"]
+    H["Free-text intent<br/>(Free-form mode)"] --> I["/api/a2ui<br/>@a2ui/agent + DeepSeek"]
+    I <--> J[("DeepSeek API")]
+    I --> D
 ```
 
 ## What it shows
 
+- **Live weather, composed** — the default 45458 loads real weather (open-meteo via MCP) into an
+  iPhone-Weather-style card: condition-driven gradient, large temperature, condition glyph, H/L, and
+  a 2×2 metric grid on translucent tiles. No LLM key needed.
 - **UI as data** — the left panel shows the raw A2UI v1.0 messages (JSON); the right panel shows
   the rendered UI. No executable code crosses the boundary.
 - **A JSON-Schema catalog allow-list** — Strata is declared once as a v1.0 catalog (`catalog.json`:
   `components` + `functions`), mirrored in code by `src/a2ui/v1/strataCatalog.tsx` (Zod + React).
-  The agent can only compose from that list; the SDK rejects anything else.
-- **Spec-native validation** — `@a2ui/agent`'s `parseResponse` checks the model's output against the
-  catalog before it is returned; `MessageProcessor` re-validates on the client. No hand-rolled gate.
+  The agent can only compose from that list — including the new `WeatherCard` and `Metric` tiles.
+- **Spec-native validation** — `MessageProcessor` validates every message against the catalog before
+  render; the LLM path additionally runs `@a2ui/agent`'s `parseResponse` server-side.
 - **Capabilities negotiation** — the client asks `MessageProcessor` for its capabilities
   (`supportedCatalogIds`), sends them to the agent, and the agent resolves the Strata catalog from them.
-- **LLM emission** — type a free-text intent and **"✨ Generate (DeepSeek)"** calls the server, which
-  prompts DeepSeek with the SDK's catalog prompt and parses the result into v1.0 messages.
+- **Two composition paths** — a deterministic `/api/weather` composer (reliable, keyless) and a
+  free-text `@a2ui/agent` + DeepSeek path for arbitrary interfaces.
 - **Round-trip actions** — a rendered button's `action.event.name` flows back through the
   `MessageProcessor` action handler into the log.
 
@@ -49,22 +59,22 @@ flowchart TD
 
 ```bash
 npm install
-npm run dev        # Vite dev server → http://localhost:5175 (proxies /api/a2ui to :3001)
+npm run dev        # Vite dev server → http://localhost:5175 (proxies /api to :3001)
 ```
 
-**Full loop (DeepSeek LLM):**
+**Full local loop (weather + LLM):**
 
 ```bash
-# 1. put your key in the gitignored .env (never commit it)
+# 1. (optional) put your key in the gitignored .env — only needed for Free-form mode
 echo 'DEEPSEEK_API_KEY=sk-...' > .env
 
-# 2. build + start the Node server (serves dist/ + /api/a2ui on :3001)
+# 2. build + start the Node server (serves dist/ + /api/weather + /api/a2ui on :3001)
 npm run build
 npm start          # loads .env via --env-file-if-exists
 ```
 
-Open **http://localhost:3001** → click **"▶ Replay v1.0 fixture"** (no key needed), or type a
-prompt and click **"✨ Generate (DeepSeek)"**. With no key set, the LLM button reports a 503.
+Open **http://localhost:3001** → the default **45458** weather card loads automatically (no key).
+Change the location (ZIP or "City, ST") or switch to **Free-form** mode for LLM composition.
 
 ## Deploy
 

@@ -4,6 +4,7 @@ import { Catalog } from "@a2ui/web_core";
 import { CommonSchemas } from "@a2ui/web_core/v1_0";
 import { createComponentImplementation } from "@a2ui/react";
 import { Badge, Button, Card, CardDescription, CardTitle } from "@jieli/strata-ui";
+import { CONDITION_VALUES, METRIC_ICON_VALUES, conditionClass, conditionGlyph, metricGlyph, titleCase } from "./weatherGlyphs";
 
 /**
  * The Strata design system as an A2UI v1.0 catalog, defined in code so the
@@ -117,6 +118,33 @@ const ButtonApi = {
 };
 
 
+const CONDITION_ENUM = z.enum(CONDITION_VALUES);
+const METRIC_ICON_ENUM = z.enum(METRIC_ICON_VALUES);
+
+const WeatherCardApi = {
+  name: "WeatherCard",
+  schema: z
+    .object({
+      condition: CONDITION_ENUM.describe("The current sky condition (drives the gradient + glyph)."),
+      location: CommonSchemas.DynamicString,
+      temperature: CommonSchemas.DynamicString,
+      hilo: CommonSchemas.DynamicString,
+      child: CommonSchemas.Child.describe("The ID of a container (Column/Row) holding Metric tiles."),
+    })
+    .strict(),
+};
+
+const MetricApi = {
+  name: "Metric",
+  schema: z
+    .object({
+      icon: METRIC_ICON_ENUM.describe("Which weather metric glyph to show."),
+      label: CommonSchemas.DynamicString,
+      value: CommonSchemas.DynamicString,
+    })
+    .strict(),
+};
+
 // ---- React implementations ----------------------------------------------
 
 const A2uiText = createComponentImplementation(TextApi, ({ props }) => (
@@ -204,6 +232,32 @@ const A2uiButton = createComponentImplementation(ButtonApi, ({ props, buildChild
   </Button>
 ));
 
+const A2uiWeatherCard = createComponentImplementation(WeatherCardApi, ({ props, buildChild }) => (
+  <div className={`strata-weather ${conditionClass(props.condition)}`}>
+    <div className="strata-weather-hero">
+      <div className="strata-weather-location">{props.location}</div>
+      <div className="strata-weather-temp">{props.temperature}</div>
+      <div className="strata-weather-cond">
+        {conditionGlyph(props.condition)}
+        <span>{titleCase(props.condition)}</span>
+      </div>
+      <div className="strata-weather-hilo">{props.hilo}</div>
+    </div>
+    <div className="strata-weather-divider" />
+    {buildChild(props.child)}
+  </div>
+));
+
+const A2uiMetric = createComponentImplementation(MetricApi, ({ props }) => (
+  <div className="strata-metric">
+    <div className="strata-metric-head">
+      {metricGlyph(props.icon)}
+      <span className="strata-metric-label">{props.label}</span>
+    </div>
+    <div className="strata-metric-value">{props.value}</div>
+  </div>
+));
+
 // ---- Catalog -------------------------------------------------------------
 
 export const strataCatalog = new Catalog(CATALOG_ID, VERSION, [
@@ -216,4 +270,6 @@ export const strataCatalog = new Catalog(CATALOG_ID, VERSION, [
   A2uiColumn,
   A2uiRow,
   A2uiButton,
+  A2uiWeatherCard,
+  A2uiMetric,
 ]);
