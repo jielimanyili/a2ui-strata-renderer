@@ -17,6 +17,7 @@
     "@a2ui/react": "^0.16.1",
     "@a2ui/web_core": "^0.16.1",
     "@jieli/strata-ui": "file:vendor/@jieli/strata-ui",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^3.25.76"
