@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { A2uiGenerator, CatalogConfig, readRendererCapabilities } from "@a2ui/agent";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 // Minimal dependency-free server: serves the built app (dist/) and the A2UI
 // agent endpoint (/api/a2ui). Run `npm run build && npm start`, then open :3001.
@@ -33,7 +34,13 @@ const generator = new A2uiGenerator([componentCatalog]);
 // other MCP server (hosted weather, search, …) without changing the client code.
 const WEATHER_SERVER = fileURLToPath(new URL("./mcp/weather-server.mjs", import.meta.url));
 const mcpClient = new Client({ name: "a2ui-agent", version: "0.1.0" });
-await mcpClient.connect(new StdioClientTransport({ command: "node", args: [WEATHER_SERVER] }));
+if (process.env.MCP_WEATHER_URL) {
+  // Streamable HTTP — a hosted/remote MCP server (or the local `--http` mode).
+  await mcpClient.connect(new StreamableHTTPClientTransport(new URL(process.env.MCP_WEATHER_URL)));
+} else {
+  // stdio — launch the weather server as a local subprocess (the default).
+  await mcpClient.connect(new StdioClientTransport({ command: "node", args: [WEATHER_SERVER] }));
+}
 const mcpTools = (await mcpClient.listTools()).tools;
 
 async function readBody(req) {

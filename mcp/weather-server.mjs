@@ -1,11 +1,12 @@
 // A small MCP server exposing a real, keyless weather tool over open-meteo.
-// Runs over stdio: the agent's MCP client launches this as a subprocess.
-//   node mcp/weather-server.mjs
+// Two transports:
+//   stdio (default):   node mcp/weather-server.mjs            — client launches it
+//   Streamable HTTP:   node mcp/weather-server.mjs --http     — serves :3002/mcp
+import http from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-
-const server = new McpServer({ name: "strata-weather", version: "0.1.0" });
 
 const WMO = {
   0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
@@ -24,47 +25,78 @@ async function geocode(zip) {
   return r ? { lat: r.latitude, lon: r.longitude, name: r.name, admin1: r.admin1 } : null;
 }
 
-server.registerTool(
-  "get_weather",
-  {
-    description:
-      "Get the current weather and today's high/low for a US ZIP code. Returns real data from a live weather API (no fabrication).",
-    inputSchema: { zip: z.string().describe("US ZIP code, e.g. 45459") },
-  },
-  async ({ zip }) => {
-    try {
-      const loc = await geocode(zip);
-      if (!loc) {
-        return { content: [{ type: "text", text: `No location found for ZIP ${zip}.` }] };
+// A fresh McpServer per connection (required for stateless Streamable HTTP).
+function buildServer() {
+  const server = new McpServer({ name: "strata-weather", version: "0.1.0" });
+  server.registerTool(
+    "get_weather",
+    {
+      description:
+        "Get the current weather and today's high/low for a US ZIP code. Returns real data from a live weather API (no fabrication).",
+      inputSchema: { zip: z.string().describe("US ZIP code, e.g. 45459") },
+    },
+    async ({ zip }) => {
+      try {
+        const loc = await geocode(zip);
+        if (!loc) {
+          return { content: [{ type: "text", text: `No location found for ZIP ${zip}.` }] };
+        }
+        const url =
+          `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
+          `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation` +
+          `&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=1`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          return { content: [{ type: "text", text: `Weather lookup failed: ${res.status}` }] };
+        }
+        const d = await res.json();
+        const c = d.current;
+        const summary = {
+          location: `${zip} (${loc.name}, ${loc.admin1})`,
+          condition: WMO[c.weather_code] ?? `code ${c.weather_code}`,
+          temperatureF: c.temperature_2m,
+          feelsLikeF: c.apparent_temperature,
+          humidityPct: c.relative_humidity_2m,
+          windMph: c.wind_speed_10m,
+          precipitationIn: c.precipitation,
+          highF: d.daily.temperature_2m_max[0],
+          lowF: d.daily.temperature_2m_min[0],
+        };
+        return { content: [{ type: "text", text: JSON.stringify(summary) }] };
+      } catch (err) {
+        return {
+          content: [{ type: "text", text: `Weather tool error: ${err instanceof Error ? err.message : "unknown"}` }],
+        };
       }
-      const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
-        `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation` +
-        `&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=1`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        return { content: [{ type: "text", text: `Weather lookup failed: ${res.status}` }] };
-      }
-      const d = await res.json();
-      const c = d.current;
-      const summary = {
-        location: `${zip} (${loc.name}, ${loc.admin1})`,
-        condition: WMO[c.weather_code] ?? `code ${c.weather_code}`,
-        temperatureF: c.temperature_2m,
-        feelsLikeF: c.apparent_temperature,
-        humidityPct: c.relative_humidity_2m,
-        windMph: c.wind_speed_10m,
-        precipitationIn: c.precipitation,
-        highF: d.daily.temperature_2m_max[0],
-        lowF: d.daily.temperature_2m_min[0],
-      };
-      return { content: [{ type: "text", text: JSON.stringify(summary) }] };
-    } catch (err) {
-      return {
-        content: [{ type: "text", text: `Weather tool error: ${err instanceof Error ? err.message : "unknown"}` }],
-      };
-    }
-  },
-);
+    },
+  );
+  return server;
+}
 
-await server.connect(new StdioServerTransport());
+if (process.argv.includes("--http")) {
+  const port = Number(process.env.MCP_PORT || 3002);
+  const httpServer = http.createServer(async (req, res) => {
+    try {
+      const server = buildServer();
+      const transport = new StreamableHTTPServerTransport();
+      await server.connect(transport);
+      let body;
+      if (req.method === "POST") {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const raw = Buffer.concat(chunks).toString("utf8");
+        body = raw ? JSON.parse(raw) : undefined;
+      }
+      await transport.handleRequest(req, res, body);
+    } catch (err) {
+      console.error("handleRequest error:", err);
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err instanceof Error ? err.message : "unknown" }));
+      }
+    }
+  });
+  httpServer.listen(port, () => console.log(`weather MCP (HTTP): http://localhost:${port}/mcp`));
+} else {
+  await buildServer().connect(new StdioServerTransport());
+}

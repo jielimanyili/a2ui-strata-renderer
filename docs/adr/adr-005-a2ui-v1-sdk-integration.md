@@ -68,10 +68,15 @@ Integrate the official A2UI SDK:
 - **Fallback:** the deterministic no-key fallback is now a hardcoded v1.0 `createSurface`
   fixture (the "Replay" button), not the old v0.8 emitter.
 
-## Deferred
+## Live-data tooling (MCP)
 
-Live-data function-calling (`callRendererFunction` / agent functions — e.g. a `get_weather`
-handler hitting a real API) is out of scope for now: this demo's thesis is catalog-validated UI
-composition, not agentic tool use. Recorded so the idea isn't lost; when pursued, it should be a
-single illustrative function or a separate project, not a per-data-source tool library.
+Originally deferred, now implemented with **MCP** rather than `callRendererFunction`/agent
+functions: a small Node MCP server (`mcp/weather-server.mjs`) exposes a keyless `get_weather`
+tool (open-meteo), and `server.mjs` is an MCP client with a tool-use loop around DeepSeek
+(model calls the tool → result fed back → model composes A2UI). The client is the reusable
+foundation — a new tool is another `server.tool()` or pointing the client at another MCP server.
+
+- **Local (done):** `stdio` transport — the client launches the server as a subprocess.
+- **Live/Vercel (pending):** `Streamable HTTP` transport (serverless can't spawn a stdio
+  subprocess), so the weather server must be reachable over HTTP.
 
