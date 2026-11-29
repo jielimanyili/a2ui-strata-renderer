@@ -61,7 +61,7 @@ function composeWeatherMessages(weather: any) {
   };
 
   const components = [
-    { id: "root", component: "WeatherCard", condition, location: { "@path": "/location" }, temperature: { "@path": "/temperature" }, hilo: { "@path": "/hilo" }, child: "grid" },
+    { id: "root", component: "WeatherCard", condition, location: { "@path": "/location" }, temperature: { "@path": "/temperature" }, hilo: { "@path": "/hilo" }, child: "grid", action: { event: { name: "change_location" } } },
     { id: "grid", component: "Column", children: ["row1", "row2"] },
     { id: "row1", component: "Row", children: ["feelsLike", "humidity"] },
     { id: "feelsLike", component: "Metric", icon: "feelsLike", label: "Feels like", value: { "@path": "/feelsLike" } },

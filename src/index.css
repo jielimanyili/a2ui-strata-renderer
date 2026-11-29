@@ -25,9 +25,11 @@ body {
 }
 
 .app {
-  max-width: 1160px;
-  margin: 0 auto;
-  padding: 56px 32px 48px;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
 }
 
 /* ---- Masthead ----------------------------------------------------- */
@@ -496,6 +498,7 @@ a2ui-react-metric {
 .strata-weather {
   position: relative;
   width: min(400px, 100%);
+  margin: 0 auto;
   border-radius: 28px;
   padding: 32px 22px 22px;
   color: #ffffff;
@@ -602,5 +605,152 @@ a2ui-react-metric {
   font-weight: var(--strata-font-weight-semibold);
   line-height: 1.1;
   color: #ffffff;
+}
+
+/* "Change location" — a translucent pill inside the card, driven by an A2UI
+   action (round-trip event). */
+.strata-weather-change {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px auto 0;
+  width: fit-content;
+  padding: 10px 18px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: var(--strata-font-weight-medium);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background 150ms ease;
+}
+
+.strata-weather-change:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+
+/* ---- Status pill (loading / error) ---- */
+.status-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.85);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: var(--strata-font-weight-medium);
+  box-shadow: var(--strata-shadow-md);
+  z-index: 20;
+}
+
+.status-pill .pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.status-pill--error {
+  border: none;
+  cursor: pointer;
+  background: rgb(185 28 28 / 0.94);
+  max-width: min(420px, calc(100vw - 40px));
+}
+
+.status-pill-x {
+  margin-left: 6px;
+  opacity: 0.75;
+}
+
+/* ---- Location modal ---- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 30;
+}
+
+.modal {
+  width: min(380px, 100%);
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--strata-color-background);
+  box-shadow: var(--strata-shadow-md);
+}
+
+.modal-title {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: var(--strata-font-weight-semibold);
+  color: var(--strata-color-foreground);
+}
+
+.modal-input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--strata-color-border);
+  border-radius: var(--strata-radius-md);
+  font-family: inherit;
+  font-size: var(--strata-font-size-base);
+  color: var(--strata-color-foreground);
+  background: var(--strata-color-background);
+}
+
+.modal-input:focus {
+  outline: none;
+  border-color: var(--strata-color-accent);
+  box-shadow: 0 0 0 3px var(--strata-color-primary-100);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.modal-btn {
+  padding: 9px 16px;
+  border: none;
+  border-radius: var(--strata-radius-md);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: var(--strata-font-weight-medium);
+  cursor: pointer;
+}
+
+.modal-btn--primary {
+  background: var(--strata-color-primary-600);
+  color: #ffffff;
+}
+
+.modal-btn--primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.modal-btn--ghost {
+  background: transparent;
+  color: var(--strata-color-muted-foreground);
+}
+
+.modal-btn--ghost:hover {
+  background: var(--strata-color-gray-100);
 }
 

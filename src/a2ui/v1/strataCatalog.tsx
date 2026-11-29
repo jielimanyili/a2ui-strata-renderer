@@ -4,7 +4,7 @@ import { Catalog } from "@a2ui/web_core";
 import { CommonSchemas } from "@a2ui/web_core/v1_0";
 import { createComponentImplementation } from "@a2ui/react";
 import { Badge, Button, Card, CardDescription, CardTitle } from "@jieli/strata-ui";
-import { CONDITION_VALUES, METRIC_ICON_VALUES, conditionClass, conditionGlyph, metricGlyph, titleCase } from "./weatherGlyphs";
+import { CONDITION_VALUES, METRIC_ICON_VALUES, conditionClass, conditionGlyph, metricGlyph, pinGlyph, titleCase } from "./weatherGlyphs";
 
 /**
  * The Strata design system as an A2UI v1.0 catalog, defined in code so the
@@ -130,6 +130,7 @@ const WeatherCardApi = {
       temperature: CommonSchemas.DynamicString,
       hilo: CommonSchemas.DynamicString,
       child: CommonSchemas.Child.describe("The ID of a container (Column/Row) holding Metric tiles."),
+      action: CommonSchemas.Action.optional(),
     })
     .strict(),
 };
@@ -245,6 +246,12 @@ const A2uiWeatherCard = createComponentImplementation(WeatherCardApi, ({ props, 
     </div>
     <div className="strata-weather-divider" />
     {buildChild(props.child)}
+    {props.action ? (
+      <button type="button" className="strata-weather-change" onClick={() => props.action?.()}>
+        {pinGlyph()}
+        <span>Change location</span>
+      </button>
+    ) : null}
   </div>
 ));
 
