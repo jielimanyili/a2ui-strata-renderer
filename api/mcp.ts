@@ -74,9 +74,21 @@ function buildServer() {
   return server;
 }
 
-export default async function handler(request: Request): Promise<Response> {
+async function handle(request: Request): Promise<Response> {
   const server = buildServer();
   const transport = new WebStandardStreamableHTTPServerTransport();
   await server.connect(transport);
   return transport.handleRequest(request);
+}
+
+// Named method exports (Vercel Node runtime requires these — `export default`
+// uses the (req, res) signature and ignores a returned Response).
+export async function GET(request: Request) {
+  return handle(request);
+}
+export async function POST(request: Request) {
+  return handle(request);
+}
+export async function DELETE(request: Request) {
+  return handle(request);
 }
