@@ -21,6 +21,8 @@ export default function App() {
   const [surfaces, setSurfaces] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [messages, setMessages] = useState<unknown[]>([]);
+  const [showData, setShowData] = useState(false);
 
   useEffect(() => {
     const sync = () => setSurfaces(Array.from(processor.model.surfacesMap.values()));
@@ -69,6 +71,7 @@ export default function App() {
       if (!res.ok) throw new Error(data?.error ?? `Weather lookup failed (HTTP ${res.status})`);
       clearSurfaces();
       processor.processMessages(data.messages ?? []);
+      setMessages(data.messages ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Weather lookup failed");
     } finally {
@@ -95,6 +98,17 @@ export default function App() {
           <span className="status-pill-x">✕</span>
         </button>
       )}
+
+      <button type="button" className="info-chip" onClick={() => setShowData(true)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5" />
+          <path d="M12 8h.01" />
+        </svg>
+        A2UI v1.0
+      </button>
+
+      {showData && <DataDrawer messages={messages} onClose={() => setShowData(false)} />}
 
       {editing && (
         <LocationEditor
@@ -152,6 +166,40 @@ function LocationEditor({ onClose, onSubmit }: { onClose: () => void; onSubmit: 
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+function DataDrawer({ messages, onClose }: { messages: unknown[]; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="drawer-overlay" onClick={onClose}>
+      <aside className="drawer" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-head">
+          <div>
+            <p className="drawer-eyebrow">UI as data · A2UI v1.0</p>
+            <h2 className="drawer-title">The payload behind the card</h2>
+          </div>
+          <button type="button" className="drawer-close" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        <p className="drawer-lede">
+          This card isn't hand-coded HTML. An agent fetched live weather over MCP, then emitted this
+          declarative payload against the Strata catalog. <code>@a2ui/react</code> validated and
+          rendered it. Only <em>data</em> crosses the boundary — never code.
+        </p>
+        <pre className="drawer-pre">
+          {messages.length ? JSON.stringify(messages, null, 2) : "// no messages yet"}
+        </pre>
+      </aside>
     </div>
   );
 }
