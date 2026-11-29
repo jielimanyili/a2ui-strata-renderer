@@ -67,3 +67,11 @@ Integrate the official A2UI SDK:
   `validate.ts`/`emitter.ts` are superseded (still on the prior branch).
 - **Fallback:** the deterministic no-key fallback is now a hardcoded v1.0 `createSurface`
   fixture (the "Replay" button), not the old v0.8 emitter.
+
+## Deferred
+
+Live-data function-calling (`callRendererFunction` / agent functions — e.g. a `get_weather`
+handler hitting a real API) is out of scope for now: this demo's thesis is catalog-validated UI
+composition, not agentic tool use. Recorded so the idea isn't lost; when pursued, it should be a
+single illustrative function or a separate project, not a per-data-source tool library.
+
