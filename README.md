@@ -17,6 +17,8 @@ composed by AI agents in real time" rather than hand-built screen by screen.
 
 **Live:** https://a2ui-strata-renderer.vercel.app · **Repo:** https://github.com/jielimanyili/a2ui-strata-renderer
 
+![Demo — an agent composes a weather card from live MCP data (Dayton → New York)](assets/a2ui-demo.gif)
+
 ## Architecture
 
 The agent, the catalog and the renderer are all **spec-native** (no hand-rolled v0.8 model). See
