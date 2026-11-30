@@ -714,32 +714,37 @@ a2ui-react-metric {
   width: min(380px, 100%);
   padding: 24px;
   border-radius: 20px;
-  background: var(--strata-color-background);
-  box-shadow: var(--strata-shadow-md);
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  box-shadow: 0 24px 48px rgb(0 0 0 / 0.5);
 }
 
 .modal-title {
   margin: 0 0 16px;
   font-size: 18px;
   font-weight: var(--strata-font-weight-semibold);
-  color: var(--strata-color-foreground);
+  color: #f8fafc;
 }
 
 .modal-input {
   width: 100%;
   padding: 11px 14px;
-  border: 1px solid var(--strata-color-border);
+  border: 1px solid #334155;
   border-radius: var(--strata-radius-md);
   font-family: inherit;
   font-size: var(--strata-font-size-base);
-  color: var(--strata-color-foreground);
-  background: var(--strata-color-background);
+  color: #e2e8f0;
+  background: #1e293b;
+}
+
+.modal-input::placeholder {
+  color: #64748b;
 }
 
 .modal-input:focus {
   outline: none;
-  border-color: var(--strata-color-accent);
-  box-shadow: 0 0 0 3px var(--strata-color-primary-100);
+  border-color: #7dd3fc;
+  box-shadow: 0 0 0 3px rgb(125 211 252 / 0.2);
 }
 
 .modal-actions {
@@ -760,8 +765,12 @@ a2ui-react-metric {
 }
 
 .modal-btn--primary {
-  background: var(--strata-color-primary-600);
+  background: #2563eb;
   color: #ffffff;
+}
+
+.modal-btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
 }
 
 .modal-btn--primary:disabled {
@@ -771,11 +780,12 @@ a2ui-react-metric {
 
 .modal-btn--ghost {
   background: transparent;
-  color: var(--strata-color-muted-foreground);
+  color: #94a3b8;
 }
 
 .modal-btn--ghost:hover {
-  background: var(--strata-color-gray-100);
+  background: #1e293b;
+  color: #e2e8f0;
 }
 
 /* ---- Info chip (toggles the A2UI payload drawer) ---- */
